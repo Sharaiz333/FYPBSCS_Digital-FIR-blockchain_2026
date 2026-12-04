@@ -1,10 +1,9 @@
-import { ChangeEvent, FormEvent, useMemo, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { FormField, inputClasses } from "../components/FormField";
 import { CRIME_CATEGORIES } from "../constants/complaintOptions";
-import { MOCK_STATIONS } from "../mock/stations";
-import { COMPLAINT_SERVICE_IS_MOCK, submitComplaint } from "../services/complaints";
+import { listStations, StationRecord, submitComplaint } from "../services/complaints";
 import { ComplaintFormErrors, ComplaintFormValues } from "../types/complaint";
 import { currentDateTimeLocal, validateComplaint } from "../utils/validation";
 
@@ -38,6 +37,9 @@ export function ComplaintNewPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [referenceNumber, setReferenceNumber] = useState("");
+  const [stations, setStations] = useState<StationRecord[]>([]);
+  const [stationsError, setStationsError] = useState("");
+  useEffect(() => { listStations().then(setStations).catch(() => setStationsError("Police stations could not be loaded. Check the backend connection.")); }, []);
 
   // Errors are always calculated from the current values. They are only
   // SHOWN for fields the user has left, or for every field after a submit
@@ -89,8 +91,9 @@ export function ComplaintNewPage() {
     try {
       const result = await submitComplaint(values);
       setReferenceNumber(result.referenceNumber);
-    } catch {
-      setSubmitError("Your complaint could not be submitted. Please try again.");
+    } catch (error) {
+      const detail = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+      setSubmitError(detail || "Your complaint could not be submitted. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -117,13 +120,9 @@ export function ComplaintNewPage() {
 <p className="mt-1 text-sm text-slate-500">
   {isOfficer
     ? "Record a complaint on behalf of a citizen visiting the police station."
-    : "Provide accurate details. Police will review your complaint before an FIR is created."}
+    : "Your complaint has been saved and will be reviewed by police."}
 </p>
-        {COMPLAINT_SERVICE_IS_MOCK && (
-          <p className="mt-4 rounded bg-amber-50 p-3 text-xs text-amber-700">
-            Demo mode: this complaint was NOT saved anywhere. Saving is added when the backend is connected.
-          </p>
-        )}
+        <div className="mt-5 rounded-xl bg-[#f2f6f2] p-4"><p className="text-xs font-semibold uppercase tracking-wider text-[#718178]">Complaint reference</p><p className="mt-1 font-mono text-lg font-bold text-[#245744]">{referenceNumber}</p><p className="mt-1 text-xs text-[#718178]">Keep this reference number to track your complaint.</p></div>
         <div className="mt-6 flex justify-center gap-3">
           <Link to="/" className="rounded-lg bg-navy-800 px-4 py-2 text-sm font-medium text-white hover:bg-navy-900">
             Back to dashboard
@@ -150,12 +149,8 @@ export function ComplaintNewPage() {
         </p>
       </div>
 
-      {COMPLAINT_SERVICE_IS_MOCK && (
-        <p className="mb-4 rounded bg-amber-50 p-3 text-xs text-amber-700">
-          Demo mode: submissions are not saved yet. Use synthetic data only, never real CNICs or personal details.
-        </p>
-      )}
 
+      {stationsError && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{stationsError}</p>}
       <form onSubmit={handleSubmit} noValidate className="space-y-6">
         {/* Incident details */}
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -166,9 +161,9 @@ export function ComplaintNewPage() {
             <FormField id="stationId" label="Police station" required error={visibleErrors.stationId}>
               <select {...fieldProps("stationId")}>
                 <option value="">Select a station…</option>
-                {MOCK_STATIONS.map((station) => (
-                  <option key={station.id} value={station.id}>
-                    {station.name} ({station.location})
+                {stations.map((station) => (
+                  <option key={station.station_id} value={station.station_id}>
+                    {station.name}{station.location ? ` (${station.location})` : ""}
                   </option>
                 ))}
               </select>

@@ -77,14 +77,14 @@ export default function Register() {
 	}
 
 	return (
-		<div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-			<div className="w-full max-w-2xl rounded-xl bg-white p-6 shadow-sm sm:p-8">
-				<h1 className="text-2xl font-bold text-navy-900">Create a citizen account</h1>
-				<p className="mt-2 text-sm text-slate-600">Your account will be reviewed by police before you can file a complaint.</p>
+		<div className="flex min-h-screen items-center justify-center bg-[#f3f6f3] px-4 py-10">
+			<div className="panel w-full max-w-2xl p-6 shadow-soft sm:p-9">
+				<h1 className="text-2xl font-extrabold text-[#15392d]">Create a citizen account</h1>
+				<p className="mt-2 text-sm text-[#718178]">Your account will be reviewed by police before you can file a complaint.</p>
 				{successMessage ? (
 					<div className="mt-6" role="status">
 						<p className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800">{successMessage}</p>
-						<Link to="/login" className="mt-5 inline-block font-medium text-accent-700 hover:underline">Go to login</Link>
+						<Link to="/login" className="mt-5 inline-block font-medium text-[#8a703f] hover:underline">Go to login</Link>
 					</div>
 				) : (
 					<form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
@@ -115,10 +115,10 @@ export default function Register() {
 							</FormField>
 						</div>
 						{submitError && <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{submitError}</p>}
-						<button type="submit" disabled={isSubmitting} className="w-full rounded-lg bg-navy-900 py-2.5 font-medium text-white transition-colors hover:bg-navy-800 disabled:opacity-50">
+						<button type="submit" disabled={isSubmitting} className="w-full rounded-lg bg-[#123b32] py-3.5 font-bold text-white transition-colors hover:bg-[#0b2923] disabled:opacity-50">
 							{isSubmitting ? "Creating account..." : "Create account"}
 						</button>
-						<p className="text-center text-sm text-slate-600">Already registered? <Link to="/login" className="font-medium text-accent-700 hover:underline">Log in</Link></p>
+						<p className="text-center text-sm text-[#718178]">Already registered? <Link to="/login" className="font-medium text-[#8a703f] hover:underline">Log in</Link></p>
 					</form>
 				)}
 			</div>

@@ -15,15 +15,15 @@ interface FormFieldProps {
 export function FormField({ id, label, required, hint, error, children }: FormFieldProps) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-[#41584b]">
         {label}
-        {required && <span className="ml-0.5 text-red-600" aria-hidden="true">*</span>}
-        {!required && <span className="ml-1 text-xs font-normal text-slate-400">(optional)</span>}
+        {required && <span className="ml-0.5 text-red-700" aria-hidden="true">*</span>}
+        {!required && <span className="ml-1 text-xs font-normal text-[#91a097]">(optional)</span>}
       </label>
       {children}
-      {hint && !error && <p className="mt-1 text-xs text-slate-400">{hint}</p>}
+      {hint && !error && <p className="mt-1 text-xs text-[#91a097]">{hint}</p>}
       {error && (
-        <p id={`${id}-error`} className="mt-1 text-xs text-red-600" role="alert">
+        <p id={`${id}-error`} className="mt-1 text-xs text-red-700" role="alert">
           {error}
         </p>
       )}
@@ -33,8 +33,8 @@ export function FormField({ id, label, required, hint, error, children }: FormFi
 
 export function inputClasses(hasError: boolean): string {
   const base =
-    "w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:ring-2";
+    "w-full rounded-xl border bg-[#fbfcfb] px-3.5 py-3 text-sm text-[#20352d] outline-none transition placeholder:text-[#9aa9a0] focus:bg-white focus:ring-4";
   return hasError
-    ? `${base} border-red-400 focus:border-red-500 focus:ring-red-500/20`
-    : `${base} border-slate-300 focus:border-accent-600 focus:ring-accent-600/20`;
+    ? `${base} border-red-400 focus:border-red-500 focus:ring-red-500/10`
+    : `${base} border-[#dce5de] focus:border-[#527c69] focus:ring-[#123b32]/[0.08]`;
 }

@@ -1,5 +1,43 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-body { font-family: "Inter", system-ui, sans-serif; }
+:root {
+  font-family: "DM Sans", system-ui, sans-serif;
+  color: #23352f;
+  background: #f3f6f3;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; background: #f3f6f3; }
+h1,h2,h3,h4 { font-family: "Manrope", "DM Sans", sans-serif; letter-spacing: -0.025em; }
+button, input, select, textarea { font: inherit; }
+::selection { background: #d9e7df; color: #0b2923; }
+
+@layer components {
+  .panel { @apply rounded-2xl border border-[#e3eae5] bg-white shadow-panel; }
+  .eyebrow { @apply text-[11px] font-bold uppercase tracking-[0.16em] text-[#8a9b91]; }
+  .field-control {
+    @apply w-full rounded-xl border border-[#dce5de] bg-[#fbfcfb] px-3.5 py-3 text-sm text-[#20352d] outline-none transition placeholder:text-[#9aa9a0] focus:border-[#527c69] focus:bg-white focus:ring-4 focus:ring-[#123b32]/[0.08];
+  }
+}
+
+/* Consistent visual language for workflow pages */
+main a, main button { -webkit-tap-highlight-color: transparent; }
+main input:not([type="checkbox"]), main select, main textarea {
+  border-radius: 0.75rem;
+}
+main input:not([type="checkbox"]):focus, main select:focus, main textarea:focus {
+  outline: none;
+  border-color: #527c69;
+  box-shadow: 0 0 0 4px rgba(18,59,50,.08);
+}
+main section.rounded-xl, main li.rounded-xl, main div.rounded-xl.bg-white {
+  border-radius: 1rem;
+}
+main section.rounded-xl.bg-white, main li.rounded-xl.bg-white {
+  border-color: #e3eae5;
+  box-shadow: 0 4px 18px rgba(13,42,35,.05);
+}

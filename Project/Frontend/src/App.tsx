@@ -7,12 +7,13 @@ import { DashboardPage } from "./pages/Dashboard";
 import { ComplaintNewPage } from "./pages/ComplaintNew";
 import Register from "./pages/Register";
 import { VerificationQueuePage } from "./pages/VerificationQueue";
+import HomePage from "./pages/Home";
 
 function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-[#f3f6f3]">
       <Navbar />
-      <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-8">{children}</main>
     </div>
   );
 }
@@ -29,11 +30,11 @@ function AppRoutes() {
       <Route
         path="/"
         element={
-          <ProtectedRoute>
-            <Layout>
-              <DashboardPage />
-            </Layout>
-          </ProtectedRoute>
+          auth ? (
+            <Layout><DashboardPage /></Layout>
+          ) : (
+            <HomePage />
+          )
         }
       />
       <Route
