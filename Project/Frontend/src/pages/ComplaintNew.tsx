@@ -1,9 +1,13 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { FormField, inputClasses } from "../components/FormField";
+import { FormField } from "../components/FormField";
 import { CRIME_CATEGORIES } from "../constants/complaintOptions";
-import { listStations, StationRecord, submitComplaint } from "../services/complaints";
+import {
+  listStations,
+  StationRecord,
+  submitComplaint,
+} from "../services/complaints";
 import { ComplaintFormErrors, ComplaintFormValues } from "../types/complaint";
 import { currentDateTimeLocal, validateComplaint } from "../utils/validation";
 
@@ -23,15 +27,35 @@ const EMPTY_VALUES: ComplaintFormValues = {
   complainantAddress: "",
 };
 
+/* Home-page colour tokens (kept local so this page does not depend on navy-* / accent-* theme colours) */
+const CARD =
+  "rounded-[22px] border border-[#e5ebe6] bg-[#fffefa] p-6 shadow-[0_8px_30px_rgba(20,50,35,.04)]";
+const SECTION_TITLE = "mb-1 text-base font-extrabold text-[#18392e]";
+const BTN_PRIMARY =
+  "rounded-xl bg-[#123b32] px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-[#123b32]/15 transition hover:-translate-y-0.5 hover:bg-[#1b5142] focus:outline-none focus:ring-4 focus:ring-[#c5a66b]/25 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0";
+const BTN_OUTLINE =
+  "rounded-xl border border-[#dfe7e1] bg-white px-4 py-2.5 text-sm font-bold text-[#174737] transition hover:bg-[#eff4f0]";
+
+/* Input styling matching the home / login / register pages (replaces inputClasses from FormField) */
+function inputStyle(hasError: boolean) {
+  return `w-full rounded-xl border bg-[#fbfcf9] px-4 py-3 text-sm text-[#18352c] outline-none transition placeholder:text-[#9aa79e] focus:bg-white focus:ring-4 ${
+    hasError
+      ? "border-red-300 focus:border-red-400 focus:ring-red-200/60"
+      : "border-[#dfe7e1] focus:border-[#c5a66b] focus:ring-[#c5a66b]/15"
+  }`;
+}
+
 export function ComplaintNewPage() {
   const { auth } = useAuth();
   const isOfficer = auth?.role === "police_officer";
-  const defaultName = isOfficer ? "" : auth?.fullName ?? "";
-    const [values, setValues] = useState<ComplaintFormValues>({
+  const defaultName = isOfficer ? "" : (auth?.fullName ?? "");
+  const [values, setValues] = useState<ComplaintFormValues>({
     ...EMPTY_VALUES,
     complainantName: defaultName,
   });
-  const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({});
+  const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>(
+    {},
+  );
   const [declared, setDeclared] = useState(false);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -39,7 +63,15 @@ export function ComplaintNewPage() {
   const [referenceNumber, setReferenceNumber] = useState("");
   const [stations, setStations] = useState<StationRecord[]>([]);
   const [stationsError, setStationsError] = useState("");
-  useEffect(() => { listStations().then(setStations).catch(() => setStationsError("Police stations could not be loaded. Check the backend connection.")); }, []);
+  useEffect(() => {
+    listStations()
+      .then(setStations)
+      .catch(() =>
+        setStationsError(
+          "Police stations could not be loaded. Check the backend connection.",
+        ),
+      );
+  }, []);
 
   // Errors are always calculated from the current values. They are only
   // SHOWN for fields the user has left, or for every field after a submit
@@ -49,14 +81,25 @@ export function ComplaintNewPage() {
   (Object.keys(allErrors) as FieldName[]).forEach((name) => {
     if (submitAttempted || touched[name]) visibleErrors[name] = allErrors[name];
   });
-  const declarationError = submitAttempted && !declared ? "You must confirm the declaration to submit." : "";
+  const declarationError =
+    submitAttempted && !declared
+      ? "You must confirm the declaration to submit."
+      : "";
 
-  function handleChange(event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
+  function handleChange(
+    event: ChangeEvent<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >,
+  ) {
     const { name, value } = event.target;
     setValues((current) => ({ ...current, [name]: value }));
   }
 
-  function handleBlur(event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
+  function handleBlur(
+    event: ChangeEvent<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >,
+  ) {
     setTouched((current) => ({ ...current, [event.target.name]: true }));
   }
 
@@ -71,7 +114,7 @@ export function ComplaintNewPage() {
       onBlur: handleBlur,
       "aria-invalid": hasError,
       "aria-describedby": hasError ? `${name}-error` : undefined,
-      className: inputClasses(hasError),
+      className: inputStyle(hasError),
     };
   }
 
@@ -92,8 +135,11 @@ export function ComplaintNewPage() {
       const result = await submitComplaint(values);
       setReferenceNumber(result.referenceNumber);
     } catch (error) {
-      const detail = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      setSubmitError(detail || "Your complaint could not be submitted. Please try again.");
+      const detail = (error as { response?: { data?: { detail?: string } } })
+        ?.response?.data?.detail;
+      setSubmitError(
+        detail || "Your complaint could not be submitted. Please try again.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -107,31 +153,49 @@ export function ComplaintNewPage() {
     setReferenceNumber("");
   }
 
+  const fontStyles = (
+    <style>{`
+      @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+      .complaint-page { font-family: 'DM Sans', sans-serif; }
+      .complaint-page h1,
+      .complaint-page h2,
+      .complaint-page h3 { font-family: 'Manrope', sans-serif; }
+    `}</style>
+  );
+
   // ---- Success screen ----
   if (referenceNumber) {
     return (
-      <div className="mx-auto max-w-xl rounded-xl bg-white p-8 text-center shadow-sm">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-xl text-green-700">
+      <div className="complaint-page mx-auto max-w-xl rounded-[22px] border border-[#e5ebe6] bg-[#fffefa] p-8 text-center text-[#18352c] shadow-[0_8px_30px_rgba(20,50,35,.04)]">
+        {fontStyles}
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[#c5a66b]/40 bg-[#edf4ef] text-xl text-[#174737]">
           ✓
         </div>
- <h1 className="text-xl font-semibold text-navy-900">
-  {isOfficer ? "Register Walk-in Complaint" : "File a Complaint"}
-</h1>
-<p className="mt-1 text-sm text-slate-500">
-  {isOfficer
-    ? "Record a complaint on behalf of a citizen visiting the police station."
-    : "Your complaint has been saved and will be reviewed by police."}
-</p>
-        <div className="mt-5 rounded-xl bg-[#f2f6f2] p-4"><p className="text-xs font-semibold uppercase tracking-wider text-[#718178]">Complaint reference</p><p className="mt-1 font-mono text-lg font-bold text-[#245744]">{referenceNumber}</p><p className="mt-1 text-xs text-[#718178]">Keep this reference number to track your complaint.</p></div>
+        <h1 className="text-xl font-extrabold tracking-tight text-[#15392e]">
+          {isOfficer ? "Register Walk-in Complaint" : "File a Complaint"}
+        </h1>
+        <p className="mt-1 text-sm text-[#77877d]">
+          {isOfficer
+            ? "Record a complaint on behalf of a citizen visiting the police station."
+            : "Your complaint has been saved and will be reviewed by police."}
+        </p>
+        <div className="mt-5 rounded-2xl border border-[#e0e9e1] bg-[#edf3ed] p-4">
+          <p className="text-[10px] font-extrabold uppercase tracking-[.18em] text-[#a1854d]">
+            Complaint reference
+          </p>
+          <p className="mt-1 font-mono text-lg font-bold text-[#174737]">
+            {referenceNumber}
+          </p>
+          <p className="mt-1 text-xs text-[#77877d]">
+            Keep this reference number to track your complaint.
+          </p>
+        </div>
         <div className="mt-6 flex justify-center gap-3">
-          <Link to="/" className="rounded-lg bg-navy-800 px-4 py-2 text-sm font-medium text-white hover:bg-navy-900">
+          <Link to="/" className={BTN_PRIMARY}>
             Back to dashboard
           </Link>
-          <button
-            type="button"
-            onClick={fileAnother}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
+          <button type="button" onClick={fileAnother} className={BTN_OUTLINE}>
             File another complaint
           </button>
         </div>
@@ -141,35 +205,57 @@ export function ComplaintNewPage() {
 
   // ---- Form ----
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="complaint-page mx-auto max-w-3xl text-[#18352c]">
+      {fontStyles}
       <div className="mb-6">
-        <h1 className="text-xl font-semibold text-navy-900">File a Complaint</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Provide accurate details. Police will review your complaint before an FIR is created.
+        <h1 className="text-xl font-extrabold tracking-tight text-[#15392e]">
+          File a Complaint
+        </h1>
+        <p className="mt-1 text-sm text-[#77877d]">
+          Provide accurate details. Police will review your complaint before an
+          FIR is created.
         </p>
       </div>
 
-
-      {stationsError && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{stationsError}</p>}
+      {stationsError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+        >
+          {stationsError}
+        </p>
+      )}
       <form onSubmit={handleSubmit} noValidate className="space-y-6">
         {/* Incident details */}
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-1 text-base font-semibold text-navy-900">
-  {isOfficer ? "Citizen / Complainant Details" : "Your details"}
-</h2>
+        <section className={CARD}>
+          <h2 className={SECTION_TITLE}>
+            {isOfficer ? "Citizen / Complainant Details" : "Your details"}
+          </h2>
+          <div className="mb-4 h-[2px] w-10 rounded-full bg-[#c5a66b]" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField id="stationId" label="Police station" required error={visibleErrors.stationId}>
+            <FormField
+              id="stationId"
+              label="Police station"
+              required
+              error={visibleErrors.stationId}
+            >
               <select {...fieldProps("stationId")}>
                 <option value="">Select a station…</option>
                 {stations.map((station) => (
                   <option key={station.station_id} value={station.station_id}>
-                    {station.name}{station.location ? ` (${station.location})` : ""}
+                    {station.name}
+                    {station.location ? ` (${station.location})` : ""}
                   </option>
                 ))}
               </select>
             </FormField>
 
-            <FormField id="crimeCategory" label="Crime category" required error={visibleErrors.crimeCategory}>
+            <FormField
+              id="crimeCategory"
+              label="Crime category"
+              required
+              error={visibleErrors.crimeCategory}
+            >
               <select {...fieldProps("crimeCategory")}>
                 <option value="">Select a category…</option>
                 {CRIME_CATEGORIES.map((category) => (
@@ -180,12 +266,31 @@ export function ComplaintNewPage() {
               </select>
             </FormField>
 
-            <FormField id="incidentDateTime" label="Date and time of incident" required error={visibleErrors.incidentDateTime}>
-              <input type="datetime-local" max={currentDateTimeLocal()} {...fieldProps("incidentDateTime")} />
+            <FormField
+              id="incidentDateTime"
+              label="Date and time of incident"
+              required
+              error={visibleErrors.incidentDateTime}
+            >
+              <input
+                type="datetime-local"
+                max={currentDateTimeLocal()}
+                {...fieldProps("incidentDateTime")}
+              />
             </FormField>
 
-            <FormField id="incidentLocation" label="Location of incident" required error={visibleErrors.incidentLocation}>
-              <input type="text" placeholder="Street, area, city" maxLength={200} {...fieldProps("incidentLocation")} />
+            <FormField
+              id="incidentLocation"
+              label="Location of incident"
+              required
+              error={visibleErrors.incidentLocation}
+            >
+              <input
+                type="text"
+                placeholder="Street, area, city"
+                maxLength={200}
+                {...fieldProps("incidentLocation")}
+              />
             </FormField>
           </div>
 
@@ -208,82 +313,145 @@ export function ComplaintNewPage() {
         </section>
 
         {/* Complainant details */}
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-1 text-base font-semibold text-navy-900">Your details</h2>
-          <p className="mb-4 text-xs text-slate-400">
-            Stored securely off-chain. Personal details are never written to the blockchain.
+        <section className={CARD}>
+          <h2 className={SECTION_TITLE}>Your details</h2>
+          <p className="mb-4 text-xs text-[#829087]">
+            Stored securely off-chain. Personal details are never written to the
+            blockchain.
           </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField id="complainantName" label="Full name" required error={visibleErrors.complainantName}>
-              <input type="text" autoComplete="name" maxLength={100} {...fieldProps("complainantName")} />
+            <FormField
+              id="complainantName"
+              label="Full name"
+              required
+              error={visibleErrors.complainantName}
+            >
+              <input
+                type="text"
+                autoComplete="name"
+                maxLength={100}
+                {...fieldProps("complainantName")}
+              />
             </FormField>
 
-            <FormField id="complainantCnic" label="CNIC" required hint="Format: 12345-1234567-1" error={visibleErrors.complainantCnic}>
-              <input type="text" inputMode="numeric" placeholder="12345-1234567-1" maxLength={15} {...fieldProps("complainantCnic")} />
+            <FormField
+              id="complainantCnic"
+              label="CNIC"
+              required
+              hint="Format: 12345-1234567-1"
+              error={visibleErrors.complainantCnic}
+            >
+              <input
+                type="text"
+                inputMode="numeric"
+                placeholder="12345-1234567-1"
+                maxLength={15}
+                {...fieldProps("complainantCnic")}
+              />
             </FormField>
 
-            <FormField id="complainantPhone" label="Mobile number" required hint="Example: 0300-1234567" error={visibleErrors.complainantPhone}>
-              <input type="tel" autoComplete="tel" placeholder="0300-1234567" maxLength={12} {...fieldProps("complainantPhone")} />
+            <FormField
+              id="complainantPhone"
+              label="Mobile number"
+              required
+              hint="Example: 0300-1234567"
+              error={visibleErrors.complainantPhone}
+            >
+              <input
+                type="tel"
+                autoComplete="tel"
+                placeholder="0300-1234567"
+                maxLength={12}
+                {...fieldProps("complainantPhone")}
+              />
             </FormField>
 
             <FormField id="complainantAddress" label="Address">
-              <input type="text" autoComplete="street-address" maxLength={200} {...fieldProps("complainantAddress")} />
+              <input
+                type="text"
+                autoComplete="street-address"
+                maxLength={200}
+                {...fieldProps("complainantAddress")}
+              />
             </FormField>
           </div>
         </section>
 
         {/* Optional information */}
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-base font-semibold text-navy-900">Additional information</h2>
+        <section className={CARD}>
+          <h2 className="mb-4 text-base font-extrabold text-[#18392e]">
+            Additional information
+          </h2>
           <div className="space-y-4">
-            <FormField id="suspectDetails" label="Suspect details" hint="Name, description or anything that helps identify them.">
-              <textarea rows={3} maxLength={1000} {...fieldProps("suspectDetails")} />
+            <FormField
+              id="suspectDetails"
+              label="Suspect details"
+              hint="Name, description or anything that helps identify them."
+            >
+              <textarea
+                rows={3}
+                maxLength={1000}
+                {...fieldProps("suspectDetails")}
+              />
             </FormField>
-            <FormField id="witnessDetails" label="Witness details" hint="Anyone who saw what happened and can be contacted.">
-              <textarea rows={3} maxLength={1000} {...fieldProps("witnessDetails")} />
+            <FormField
+              id="witnessDetails"
+              label="Witness details"
+              hint="Anyone who saw what happened and can be contacted."
+            >
+              <textarea
+                rows={3}
+                maxLength={1000}
+                {...fieldProps("witnessDetails")}
+              />
             </FormField>
           </div>
         </section>
 
         {/* Declaration */}
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <label className="flex items-start gap-3 text-sm text-slate-700">
+        <section className={CARD}>
+          <label className="flex items-start gap-3 text-sm leading-6 text-[#41584b]">
             <input
               type="checkbox"
               checked={declared}
               onChange={(event) => setDeclared(event.target.checked)}
               aria-invalid={Boolean(declarationError)}
-              aria-describedby={declarationError ? "declaration-error" : undefined}
-              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-accent-600 focus:ring-accent-600"
+              aria-describedby={
+                declarationError ? "declaration-error" : undefined
+              }
+              className="mt-1 h-4 w-4 rounded border-[#cad6cd] accent-[#123b32]"
             />
             <span>
               {isOfficer
-  ? "I confirm that I have recorded the citizen's statement accurately and that the information provided is true to the best of my knowledge."
-  : "I confirm that the information above is true to the best of my knowledge. I understand that giving false information to the police is an offence."}
+                ? "I confirm that I have recorded the citizen's statement accurately and that the information provided is true to the best of my knowledge."
+                : "I confirm that the information above is true to the best of my knowledge. I understand that giving false information to the police is an offence."}
             </span>
           </label>
           {declarationError && (
-            <p id="declaration-error" className="mt-2 text-xs text-red-600" role="alert">
+            <p
+              id="declaration-error"
+              className="mt-2 text-xs text-red-600"
+              role="alert"
+            >
               {declarationError}
             </p>
           )}
         </section>
 
         {submitError && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+          <div
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            role="alert"
+          >
             {submitError}
           </div>
         )}
 
         <div className="flex items-center justify-end gap-3">
-          <Link to="/" className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+          <Link to="/" className={BTN_OUTLINE}>
             Cancel
           </Link>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="rounded-lg bg-accent-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-accent-700 focus:outline-none focus:ring-2 focus:ring-accent-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-          >
+          <button type="submit" disabled={isSubmitting} className={BTN_PRIMARY}>
             {isSubmitting ? "Submitting…" : "Submit complaint"}
           </button>
         </div>

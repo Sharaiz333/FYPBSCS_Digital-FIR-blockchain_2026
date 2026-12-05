@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -10,36 +10,81 @@ const ROLE_LABELS: Record<string, string> = {
   admin: "System Administrator",
 };
 
+function PoliceLogo({
+  large = false,
+  variant = "dark",
+}: {
+  large?: boolean;
+  variant?: "dark" | "light";
+}) {
+  const isDark = variant === "dark";
+
+  return (
+    <div className={`flex items-center ${large ? "gap-4" : "gap-3"}`}>
+      <img
+        src="/images/logo.png"
+        alt="Digital FIR Logo"
+        className={`shrink-0 object-contain ${
+          large ? "h-16 w-16" : "h-12 w-12"
+        }`}
+      />
+
+      <div className="min-w-0">
+        <div
+          className={`whitespace-nowrap font-extrabold tracking-tight ${
+            large ? "text-2xl" : "text-lg"
+          } ${isDark ? "text-[#18392e]" : "text-[#F5E6C5]"}`}
+        >
+          DIGITAL FIR
+        </div>
+
+        <div
+          className={`whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.18em] ${
+            isDark ? "text-[#987b43]" : "text-[#e5cf9d]"
+          }`}
+        >
+          Pakistan Police Portal
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Navbar() {
   const { auth, logout } = useAuth();
   const navigate = useNavigate();
-  function handleLogout() { logout(); navigate("/login"); }
+  function handleLogout() {
+    logout();
+    navigate("/login");
+  }
   if (!auth) return null;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0b2923] text-white shadow-lg shadow-[#071f1a]/10">
+    <header className="app-navbar sticky top-0 z-30 border-b border-[#e8eee9] bg-[#fbfcf9]/95 backdrop-blur-xl">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+        .app-navbar { font-family: 'DM Sans', sans-serif; }
+      `}</style>
+
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#c6ad76]/35 bg-white/5 text-[#d8c28e]">
-            <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6" aria-hidden="true">
-              <path d="M12 2.8 19.2 5v6.1c0 4.8-3 8.1-7.2 10.1-4.2-2-7.2-5.3-7.2-10.1V5L12 2.8Z" stroke="currentColor" strokeWidth="1.5"/>
-              <path d="m8.7 11.8 2.1 2.1 4.6-4.7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-          </div>
-          <div className="min-w-0">
-            <p className="truncate font-[Manrope] text-base font-extrabold tracking-tight sm:text-lg">Digital FIR</p>
-            <p className="hidden text-[10px] font-semibold uppercase tracking-[0.19em] text-[#c8b783] sm:block">Pakistan Police • Secure Case Portal</p>
-          </div>
-        </div>
+        <Link to="/" aria-label="Digital FIR homepage" className="min-w-0">
+          <PoliceLogo variant="dark" />
+        </Link>
+
         <div className="flex items-center gap-3 sm:gap-5">
           <div className="hidden text-right sm:block">
-            <p className="text-sm font-semibold text-white">{auth.fullName}</p>
-            <p className="mt-0.5 text-[11px] text-[#b5c6bd]">{ROLE_LABELS[auth.role] ?? auth.role}</p>
+            <p className="text-sm font-bold text-[#18392e]">{auth.fullName}</p>
+            <p className="mt-0.5 text-[11px] font-semibold text-[#987b43]">
+              {ROLE_LABELS[auth.role] ?? auth.role}
+            </p>
           </div>
-          <div className="flex h-9 w-9 items-center justify-center rounded-full border border-[#c6ad76]/40 bg-[#1c5145] text-sm font-bold text-[#f0dfb4]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#c5a66b]/50 bg-[#123b32] text-sm font-extrabold text-[#e6d09d] shadow-lg shadow-[#123b32]/15">
             {auth.fullName?.charAt(0)?.toUpperCase() ?? "U"}
           </div>
-          <button onClick={handleLogout} className="rounded-xl border border-white/15 px-3.5 py-2 text-xs font-semibold text-[#e5eee8] transition hover:border-[#c6ad76]/60 hover:bg-white/10">
+          <button
+            onClick={handleLogout}
+            className="rounded-xl bg-[#123b32] px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#123b32]/15 transition hover:-translate-y-0.5 hover:bg-[#1b5142]"
+          >
             Log out
           </button>
         </div>
