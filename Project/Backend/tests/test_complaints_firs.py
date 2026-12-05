@@ -11,8 +11,7 @@ from app.models.enums import RoleName
 from app.models.user import User
 
 YEAR = datetime.now(timezone.utc).year
-
-
+def pytest_configure(configurer):
 def _make_user(username: str, role: RoleName, **extra) -> str:
     with Session(engine) as s:
         user = User(full_name=username.replace("_", " ").title(), username=username,
