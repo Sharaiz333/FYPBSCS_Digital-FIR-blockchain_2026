@@ -16,7 +16,7 @@ YEAR = datetime.now(timezone.utc).year
 def _make_user(username: str, role: RoleName, **extra) -> str:
     with Session(engine) as s:
         user = User(full_name=username.replace("_", " ").title(), username=username,
-                    password_hash=hash_password("Pass12345"), role=role, **extra)
+                    role=role, **extra)
         s.add(user)
         s.commit()
         s.refresh(user)
