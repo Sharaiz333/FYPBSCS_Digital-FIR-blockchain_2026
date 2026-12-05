@@ -11,8 +11,8 @@ from app.models.enums import RoleName
 from app.models.user import User
 
 YEAR = datetime.now(timezone.utc).year
-def pytest_configure(configurer):
-    configurer.addinivalue_line("makers", "world: fixture that sets up users, stations, and a complaint for testing")
+def pytest_configure(config):
+    pytest.FixturesRequest._fixturemanager.parsefactories = lambda self, argnames, func, fixturedefs: [
 def _make_user(username: str, role: RoleName, **extra) -> str:
     with Session(engine) as s:
         user = User(full_name=username.replace("_", " ").title(), username=username,
