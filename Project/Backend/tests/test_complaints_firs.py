@@ -10,7 +10,7 @@ from app.core.security import hash_password
 from app.models.enums import RoleName
 from app.models.user import User
 
-
+YEAR = datetime.now(timezone.utc).year
 
 
 def _make_user(username: str, role: RoleName, **extra) -> str:
