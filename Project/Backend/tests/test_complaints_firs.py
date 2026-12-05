@@ -10,13 +10,13 @@ from app.core.security import hash_password
 from app.models.enums import RoleName
 from app.models.user import User
 
-YEAR = datetime.now(timezone.utc).year
+
 
 
 def _make_user(username: str, role: RoleName, **extra) -> str:
     with Session(engine) as s:
         user = User(full_name=username.replace("_", " ").title(), username=username,
-                    role=role, **extra)
+                    password_hash=hash_password("Pass12345"), role=role, **extra)
         s.add(user)
         s.commit()
         s.refresh(user)
