@@ -43,6 +43,18 @@ def create_user(
     return user
 
 
+
+
+@router.get("/investigating-officers", response_model=list[UserRead])
+def list_investigating_officers(
+    session: Session = Depends(get_session),
+    _supervisor: User = Depends(require_role(RoleName.SUPERVISORY_OFFICER)),
+):
+    """Supervisors may view active IO accounts for FIR assignment only."""
+    statement = select(User).where(User.role == RoleName.INVESTIGATING_OFFICER, User.is_active == True).order_by(User.full_name)  # noqa: E712
+    return session.exec(statement).all()
+
+
 @router.get("", response_model=list[UserRead])
 def list_users(
     role: RoleName | None = None,
