@@ -13,6 +13,7 @@ from app.models.user import User
 YEAR = datetime.now(timezone.utc).year
 def pytest_configure(config):
     pytest.FixturesRequest._fixturemanager.parsefactories = lambda self, argnames, func, fixturedefs: [
+        i for i in self._fixturemanager._arg2fixturedefs.values() if i[0].scope == "module"]
 def _make_user(username: str, role: RoleName, **extra) -> str:
     with Session(engine) as s:
         user = User(full_name=username.replace("_", " ").title(), username=username,
