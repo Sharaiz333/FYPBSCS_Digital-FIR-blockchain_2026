@@ -8,7 +8,7 @@ from app.core.deps import require_role
 from app.models.enums import FIRStatus, RoleName
 from app.models.user import User
 from app.schemas.complaint import ReasonBody
-from app.schemas.fir import AssignIORequest, FIRRead
+from app.schemas.fir import AssignIORequest, FIRRead, FIRTrackingRead
 from app.services import fir_service
 
 router = APIRouter(prefix="/firs", tags=["firs"])
@@ -42,6 +42,19 @@ def list_firs(
         search=search, date_from=date_from, date_to=date_to, limit=limit, offset=offset,
     )
     return fir_service.build_fir_reads(session, firs)
+
+
+
+
+@router.get("/{fir_id}/tracking", response_model=FIRTrackingRead)
+def get_citizen_fir_tracking(
+    fir_id: str,
+    session: Session = Depends(get_session),
+    viewer: User = Depends(require_role(RoleName.CITIZEN)),
+):
+    """Citizen-safe timeline for the citizen who owns the complaint linked to this FIR."""
+    fir, complaint = fir_service.get_fir_for_viewer(session, fir_id, viewer)
+    return fir_service.build_citizen_tracking(session, fir, complaint)
 
 
 @router.get("/{fir_id}", response_model=FIRRead)

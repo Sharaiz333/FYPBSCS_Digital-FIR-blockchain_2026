@@ -51,3 +51,24 @@ export async function listAudit(entityType: "complaint" | "fir", id: string) { r
 export async function createAdminUser(payload: { full_name: string; username: string; email?: string; password: string; role: string }) { return (await api.post<UserRecord>("/users", payload)).data; }
 export async function updateAdminUser(id: string, payload: { is_active?: boolean; role?: string }) { return (await api.patch<UserRecord>(`/users/${id}`, payload)).data; }
 export async function createPoliceStation(payload: { name: string; location?: string }) { return (await api.post<StationRecord>("/stations", payload)).data; }
+
+
+
+export interface FIRTrackingEvent {
+  event_id: string;
+  title: string;
+  status?: string | null;
+  created_at: string;
+}
+
+export interface FIRTrackingRecord {
+  fir_id: string;
+  fir_number: string;
+  complaint_reference: string;
+  current_status: string;
+  events: FIRTrackingEvent[];
+}
+
+export async function getFIRTracking(id: string): Promise<FIRTrackingRecord> {
+  return (await api.get<FIRTrackingRecord>(`/firs/${id}/tracking`)).data;
+}

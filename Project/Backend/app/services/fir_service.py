@@ -2,12 +2,14 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from fastapi import HTTPException, status
 from sqlmodel import Session, select
+from sqlalchemy import or_
 
+from app.models.audit import AuditLog
 from app.models.complaint import Complaint
 from app.models.enums import FIR_TRANSITIONS, FIRStatus, RoleName
 from app.models.fir import FIR
 from app.models.user import User
-from app.schemas.fir import ComplainantInfo, FIRRead
+from app.schemas.fir import ComplainantInfo, FIRRead, FIRTrackingEvent, FIRTrackingRead
 from app.services.audit_service import log_event
 from app.services.common import commit_or_conflict, utcnow
 
@@ -180,3 +182,56 @@ def return_to_investigation(session: Session, fir_id: str, reason: str, actor: U
     commit_or_conflict(session)
     session.refresh(fir)
     return fir
+
+
+# Deliberately generic labels: citizen tracking must never expose AuditLog.detail,
+# actor IDs, internal notes, or assignment metadata.
+_TRACKING_TITLES = {
+    "complaint_submitted": "Complaint submitted",
+    "review_started": "Police review started",
+    "complaint_registered": "Complaint approved for FIR registration",
+    "complaint_rejected": "Complaint rejected",
+    "fir_registered": "FIR registered",
+    "io_assigned": "Investigating officer assigned",
+    "io_reassigned": "Investigating officer reassigned",
+    "investigation_started": "Investigation started",
+    "submitted_for_review": "Submitted for supervisory review",
+    "returned_to_investigation": "Returned for further investigation",
+    "fir_closed": "FIR closed",
+}
+
+
+def build_citizen_tracking(
+    session: Session, fir: FIR, complaint: Complaint
+) -> FIRTrackingRead:
+    """Return a privacy-filtered, chronological timeline for the FIR owner."""
+    logs = session.exec(
+        select(AuditLog)
+        .where(
+            or_(
+                (AuditLog.entity_type == "complaint")
+                & (AuditLog.entity_id == complaint.complaint_id),
+                (AuditLog.entity_type == "fir")
+                & (AuditLog.entity_id == fir.fir_id),
+            )
+        )
+        .order_by(AuditLog.created_at.asc(), AuditLog.event_id.asc())
+    ).all()
+
+    events = [
+        FIRTrackingEvent(
+            event_id=log.event_id,
+            title=_TRACKING_TITLES.get(log.action, "Case record updated"),
+            status=log.to_status,
+            created_at=log.created_at,
+        )
+        for log in logs
+    ]
+
+    return FIRTrackingRead(
+        fir_id=fir.fir_id,
+        fir_number=fir.fir_number,
+        complaint_reference=complaint.reference_number,
+        current_status=fir.status,
+        events=events,
+    )

@@ -37,3 +37,20 @@ class FIRRead(BaseModel):
 
 class AssignIORequest(BaseModel):
     io_user_id: str = Field(min_length=1)
+
+
+class FIRTrackingEvent(BaseModel):
+    """Citizen-safe timeline entry. Internal audit details and actor IDs are omitted."""
+
+    event_id: str
+    title: str
+    status: str | None = None
+    created_at: datetime
+
+
+class FIRTrackingRead(BaseModel):
+    fir_id: str
+    fir_number: str
+    complaint_reference: str
+    current_status: FIRStatus
+    events: list[FIRTrackingEvent]

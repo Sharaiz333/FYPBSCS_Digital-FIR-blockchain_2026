@@ -1,164 +1,770 @@
+
 import { Link } from "react-router-dom";
 
-function ShieldMark({ large = false }: { large?: boolean }) {
+
+function PoliceLogo({
+  large = false,
+  variant = "dark",
+}: {
+  large?: boolean;
+  variant?: "dark" | "light";
+}) {
+  const isDark = variant === "dark";
+
   return (
-    <div className={`${large ? "h-16 w-16" : "h-11 w-11"} flex shrink-0 items-center justify-center rounded-2xl border border-[#c5a86a]/45 bg-[#173d33] text-[#e2c98e] shadow-lg shadow-[#09251e]/20`}>
-      <svg viewBox="0 0 48 48" fill="none" className={large ? "h-10 w-10" : "h-7 w-7"} aria-hidden="true">
-        <path d="M24 4.5 39 9v12.2c0 10.1-6.1 17.1-15 22.3C15.1 38.3 9 31.3 9 21.2V9l15-4.5Z" stroke="currentColor" strokeWidth="1.7" />
-        <path d="M24 13v19M15 22.5h18M18.2 17.2h11.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        <circle cx="24" cy="22.5" r="4.2" stroke="currentColor" strokeWidth="1.4" />
-      </svg>
+    <div className={`flex items-center ${large ? "gap-4" : "gap-3"}`}>
+      <img
+        src="/images/logo.png"
+        alt="Digital FIR Logo"
+        className={`shrink-0 object-contain ${
+          large ? "h-16 w-16" : "h-12 w-12"
+        }`}
+      />
+
+      <div className="min-w-0">
+        <div
+          className={`whitespace-nowrap font-extrabold tracking-tight ${
+            large ? "text-2xl" : "text-lg"
+          } ${
+            isDark ? "text-[#18392e]" : "text-[#F5E6C5]"
+          }`}
+        >
+          DIGITAL FIR
+        </div>
+
+        <div
+          className={`whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.18em] ${
+            isDark ? "text-[#987b43]" : "text-[#e5cf9d]"
+          }`}
+        >
+          Pakistan Police Portal
+        </div>
+      </div>
     </div>
   );
 }
 
-const services = [
-  { number: "01", title: "Submit a complaint", text: "Report an incident through a guided digital process, with the details needed for an initial review.", icon: "document" },
-  { number: "02", title: "Track your application", text: "Follow complaint progress and review status updates through your secure account.", icon: "search" },
-  { number: "03", title: "Verify a record", text: "Use the portal's verification workflow to check the status and integrity details of a record.", icon: "shield" },
-];
 
-function ServiceIcon({ type }: { type: string }) {
-  if (type === "document") return <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M7 3.8h7l4 4v12.4H7a2 2 0 0 1-2-2V5.8a2 2 0 0 1 2-2Z"/><path d="M14 3.8v4h4M8.5 12h7M8.5 15.5h7" strokeLinecap="round"/></svg>;
-  if (type === "search") return <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2M8.2 10.8h5.2M10.8 8.2v5.2" strokeLinecap="round"/></svg>;
-  return <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m12 2.8 7 2.3v6c0 4.7-2.8 7.8-7 10.1-4.2-2.3-7-5.4-7-10.1v-6l7-2.3Z"/><path d="m8.8 11.8 2.1 2.1 4.4-4.5" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+function ArrowIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden="true">
+      <path
+        d="M5 12H19M12 5L19 12L12 19"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
-export default function HomePage() {
+function ShieldIcon() {
   return (
-    <div className="min-h-screen overflow-hidden bg-[#f7f8f5] text-[#1d302a]">
-      <div className="bg-[#102e27] text-[#dce6df]">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-2 text-[10px] font-semibold tracking-[0.13em] sm:px-8 sm:text-[11px]">
-          <span className="uppercase">Digital public service portal</span>
-          <span className="hidden items-center gap-2 sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#c6ad76]" /> Secure access · Service information</span>
-          <span className="uppercase">English</span>
-        </div>
-      </div>
+    <svg viewBox="0 0 24 24" fill="none" className="h-7 w-7">
+      <path
+        d="M12 2L20 5V11C20 16.5 16.5 20 12 22C7.5 20 4 16.5 4 11V5L12 2Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M8 12L11 15L16.5 9"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
-      <header className="relative z-10 border-b border-[#e6e9e3] bg-white/95">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-5 px-5 py-4 sm:px-8">
-          <Link to="/" className="flex min-w-0 items-center gap-3 no-underline">
-            <ShieldMark />
-            <span className="min-w-0">
-              <span className="block font-[Manrope] text-[17px] font-extrabold leading-tight tracking-[-0.04em] text-[#17372e] sm:text-xl">Digital FIR</span>
-              <span className="mt-1 block text-[9px] font-bold uppercase tracking-[0.15em] text-[#78877e] sm:text-[10px]">Pakistan Police · Case Management Portal</span>
-            </span>
+function ServiceIcon({ type }: { type: string }) {
+  const common = {
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.5,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+
+  if (type === "file") {
+    return (
+      <svg viewBox="0 0 24 24" className="h-7 w-7" {...common}>
+        <path d="M13 3H6C4.9 3 4 3.9 4 5V19C4 20.1 4.9 21 6 21H18C19.1 21 20 20.1 20 19V10L13 3Z" />
+        <path d="M13 3V10H20M8 14H16M8 17H14" />
+      </svg>
+    );
+  }
+
+  if (type === "search") {
+    return (
+      <svg viewBox="0 0 24 24" className="h-7 w-7" {...common}>
+        <circle cx="10.8" cy="10.8" r="6.8" />
+        <path d="M16 16L21 21M8 10.8H13.5M10.8 8V13.5" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg viewBox="0 0 24 24" className="h-7 w-7" {...common}>
+      <path d="M12 2L20 5V11C20 16.5 16.5 20 12 22C7.5 20 4 16.5 4 11V5L12 2Z" />
+      <path d="M8 12L11 15L16 9" />
+    </svg>
+  );
+}
+
+const services = [
+  {
+    number: "01",
+    icon: "file",
+    title: "Register a Complaint",
+    description:
+      "Submit your complaint digitally through a structured and secure reporting process.",
+    link: "/register",
+    action: "Get started",
+  },
+  {
+    number: "02",
+    icon: "search",
+    title: "Track Your FIR",
+    description:
+      "Follow complaint progress, review case updates and stay informed about its status.",
+    link: "/login",
+    action: "Track a case",
+  },
+  {
+    number: "03",
+    icon: "shield",
+    title: "Secure Case Records",
+    description:
+      "Explore the system's controlled-access records and document integrity verification.",
+    link: "/login",
+    action: "Explore portal",
+  },
+];
+
+export default function Home() {
+  return (
+    <div className="home-page min-h-screen overflow-hidden bg-[#f5f7f3] text-[#18352c]">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+        .home-page {
+          font-family: 'DM Sans', sans-serif;
+        }
+
+        .home-page h1,
+        .home-page h2,
+        .home-page h3 {
+          font-family: 'Manrope', sans-serif;
+        }
+
+        .hero-visual {
+          background:
+            linear-gradient(90deg, rgba(5,28,23,.88) 0%, rgba(7,35,28,.65) 52%, rgba(7,35,28,.25) 100%),
+            linear-gradient(0deg, rgba(5,25,21,.25), transparent),
+            url('/images/cover-image.jpg');
+
+          background-size: cover;
+          background-position: center;
+          background-repeat: no-repeat;
+        }
+
+        /* Premium green card styling */
+        .premium-green-card {
+          background:
+            radial-gradient(circle at 90% 5%, rgba(190, 220, 190, .16), transparent 32%),
+            radial-gradient(circle at 5% 100%, rgba(202, 177, 119, .12), transparent 35%),
+            linear-gradient(135deg, #174b3d 0%, #123d32 48%, #0c3028 100%);
+          box-shadow: 0 22px 55px rgba(15, 55, 42, .16);
+        }
+
+        .premium-cta-card {
+          background:
+            radial-gradient(circle at 15% 15%, rgba(190, 220, 190, .13), transparent 35%),
+            radial-gradient(circle at 90% 90%, rgba(210, 183, 124, .13), transparent 32%),
+            linear-gradient(120deg, #174b3d 0%, #123d32 55%, #0d3028 100%);
+          box-shadow: 0 22px 55px rgba(15, 55, 42, .15);
+        }
+
+        .animate-in {
+          animation: fadeUp .85s cubic-bezier(.2,.7,.2,1) both;
+        }
+
+        .delay-1 { animation-delay: .12s; }
+        .delay-2 { animation-delay: .24s; }
+        .delay-3 { animation-delay: .36s; }
+
+        @keyframes fadeUp {
+          from { opacity: 0; transform: translateY(24px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes float {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-10px); }
+        }
+
+        @keyframes pulseSoft {
+          0%, 100% { opacity: .65; transform: scale(.98); }
+          50% { opacity: 1; transform: scale(1.03); }
+        }
+
+        .float-animation { animation: float 6s ease-in-out infinite; }
+        .pulse-animation { animation: pulseSoft 3s ease-in-out infinite; }
+
+        .service-card {
+          transition: transform .35s ease, box-shadow .35s ease, border-color .35s ease;
+        }
+
+        .service-card:hover {
+          transform: translateY(-8px);
+          box-shadow: 0 24px 55px rgba(15,55,42,.11);
+          border-color: #c5a66b;
+        }
+
+        .nav-link {
+          position: relative;
+          transition: color .2s ease;
+        }
+
+        .nav-link:after {
+          content: '';
+          position: absolute;
+          bottom: -7px;
+          left: 0;
+          width: 0;
+          height: 2px;
+          background: #b99553;
+          transition: width .25s ease;
+        }
+
+        .nav-link:hover:after { width: 100%; }
+
+        html { scroll-behavior: smooth; }
+
+        @media (prefers-reduced-motion: reduce) {
+          *, *::before, *::after {
+            animation-duration: .01ms !important;
+            animation-iteration-count: 1 !important;
+            scroll-behavior: auto !important;
+            transition-duration: .01ms !important;
+          }
+        }
+      `}</style>
+
+      {/* Navigation */}
+      <header className="relative z-30 border-b border-[#e8eee9] bg-[#fbfcf9]/95 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-10">
+          <Link to="/" aria-label="Digital FIR homepage">
+            <PoliceLogo variant="dark"/>
           </Link>
-          <nav className="hidden items-center gap-8 text-[13px] font-semibold text-[#52645b] lg:flex" aria-label="Main navigation">
-            <a href="#home" className="transition hover:text-[#a17d3e]">Home</a>
-            <a href="#services" className="transition hover:text-[#a17d3e]">Online services</a>
-            <a href="#process" className="transition hover:text-[#a17d3e]">How it works</a>
-            <a href="#about" className="transition hover:text-[#a17d3e]">About the portal</a>
+
+          <nav className="hidden items-center gap-9 text-sm font-semibold text-[#53665d] md:flex">
+            <a href="#home" className="nav-link hover:text-[#123b32]">
+              Home
+            </a>
+            <a href="#services" className="nav-link hover:text-[#123b32]">
+              Services
+            </a>
+            <a href="#process" className="nav-link hover:text-[#123b32]">
+              How It Works
+            </a>
+            <a href="#about" className="nav-link hover:text-[#123b32]">
+              About
+            </a>
           </nav>
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <Link to="/login" className="rounded-lg px-3 py-2.5 text-xs font-bold text-[#24463a] transition hover:bg-[#f1f4ef] sm:px-4 sm:text-sm">Sign in</Link>
-            <Link to="/register" className="rounded-lg bg-[#173d33] px-3.5 py-2.5 text-xs font-bold text-white shadow-md shadow-[#173d33]/15 transition hover:bg-[#245444] sm:px-5 sm:text-sm">Create account</Link>
+
+          <div className="flex items-center gap-3">
+            <Link
+              to="/login"
+              className="hidden rounded-xl px-4 py-2.5 text-sm font-bold text-[#123b32] transition hover:bg-[#eff4f0] sm:inline-flex"
+            >
+              Sign in
+            </Link>
+            <Link
+              to="/register"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#123b32] px-4 py-3 text-xs font-bold text-white shadow-lg shadow-[#123b32]/15 transition hover:-translate-y-0.5 hover:bg-[#1b5142] sm:px-5 sm:text-sm"
+            >
+              Get Started <ArrowIcon />
+            </Link>
           </div>
         </div>
       </header>
 
-      <main>
-        <section id="home" className="relative isolate border-b border-[#e6e9e3]">
-          <div className="absolute inset-0 -z-20 bg-[linear-gradient(112deg,#f5f7f2_0%,#edf2eb_55%,#e3ebe3_100%)]" />
-          <div className="absolute right-0 top-0 -z-10 h-full w-[48%] opacity-60" style={{ backgroundImage: "radial-gradient(ellipse at 70% 35%, rgba(194,169,111,.24), transparent 55%), linear-gradient(135deg, transparent 35%, rgba(18,59,50,.05))" }} />
-          <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[1.05fr_.95fr] lg:gap-16 lg:py-24">
-            <div className="max-w-2xl">
-              <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[#c8b98f]/55 bg-white/75 px-3.5 py-2 text-[10px] font-extrabold uppercase tracking-[0.15em] text-[#806b3f] shadow-sm sm:text-[11px]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#a88a4d]" /> A digital channel for public service
-              </div>
-              <h1 className="max-w-2xl font-[Manrope] text-[2.65rem] font-extrabold leading-[1.08] tracking-[-0.055em] text-[#17372e] sm:text-5xl lg:text-[3.65rem]">
-                A simpler way to <span className="text-[#9a7a43]">report</span>, track and manage complaints.
-              </h1>
-              <p className="mt-6 max-w-xl text-[15px] leading-7 text-[#63736a] sm:text-base sm:leading-8">
-                The Digital FIR portal provides a structured online channel for submitting complaints and following their progress, with secure access to the relevant case information.
-              </p>
-              <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-                <Link to="/register" className="inline-flex items-center justify-center gap-3 rounded-lg bg-[#173d33] px-6 py-4 text-sm font-bold text-white shadow-lg shadow-[#173d33]/15 transition hover:-translate-y-0.5 hover:bg-[#245444]">
-                  Register a complaint <span aria-hidden="true">→</span>
-                </Link>
-                <Link to="/login" className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#cbd6cd] bg-white/80 px-6 py-4 text-sm font-bold text-[#25483b] transition hover:border-[#9cae9f] hover:bg-white">
-                  Access your account
-                </Link>
-              </div>
-              <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-[#d9e1d9] pt-6 text-[11px] font-semibold text-[#718077]">
-                <span className="inline-flex items-center gap-2"><svg viewBox="0 0 20 20" className="h-4 w-4 text-[#9a7a43]" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M10 2.5 16 4.5v5.1c0 3.9-2.4 6.5-6 8.4-3.6-1.9-6-4.5-6-8.4V4.5l6-2Z"/><path d="m7.2 9.8 1.8 1.8 3.8-3.9"/></svg> Role-based access</span>
-                <span className="inline-flex items-center gap-2"><svg viewBox="0 0 20 20" className="h-4 w-4 text-[#9a7a43]" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="4" y="8.5" width="12" height="9" rx="1.5"/><path d="M6.5 8.5V6a3.5 3.5 0 0 1 7 0v2.5"/></svg> Secure sign-in</span>
-                <span className="inline-flex items-center gap-2"><svg viewBox="0 0 20 20" className="h-4 w-4 text-[#9a7a43]" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.5 1.5" strokeLinecap="round"/></svg> Case status updates</span>
-              </div>
+      {/* Hero */}
+      <section
+        id="home"
+        className="hero-visual relative isolate min-h-[650px] overflow-hidden text-white lg:min-h-[700px]"
+      >
+        <div className="absolute inset-0 -z-10 bg-[#09281f]/20" />
+
+        <div className="pointer-events-none absolute -right-24 top-16 h-96 w-96 rounded-full border border-white/10" />
+        <div className="pointer-events-none absolute -right-12 top-28 h-72 w-72 rounded-full border border-white/10" />
+
+        <div className="mx-auto grid min-h-[650px] max-w-7xl items-center gap-14 px-5 py-20 lg:min-h-[700px] lg:grid-cols-[1.15fr_.85fr] lg:px-10">
+          <div className="max-w-3xl">
+            <div className="animate-in inline-flex items-center gap-2 rounded-full border border-[#d4bd87]/40 bg-white/[0.08] px-4 py-2 text-[10px] font-bold uppercase tracking-[.2em] text-[#e8d6aa] backdrop-blur-md sm:text-xs">
+              <span className="h-2 w-2 rounded-full bg-[#d7bd83] pulse-animation" />
+              Digital Public Service Initiative
             </div>
 
-            <div className="relative mx-auto w-full max-w-[510px]">
-              <div className="absolute -right-7 -top-8 h-40 w-40 rounded-full border border-[#c4ad7b]/35" />
-              <div className="absolute -bottom-8 -left-8 h-44 w-44 rounded-full border border-[#8da99a]/35" />
-              <div className="relative overflow-hidden rounded-[1.65rem] border border-white/80 bg-[#12372e] p-5 shadow-[0_28px_80px_-32px_rgba(12,43,34,.55)] sm:p-7">
-                <div className="absolute inset-0 opacity-[0.12]" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.22) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.22) 1px, transparent 1px)", backgroundSize: "34px 34px" }} />
-                <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full border border-[#d5c08e]/20" />
-                <div className="relative">
-                  <div className="flex items-center justify-between border-b border-white/15 pb-5">
-                    <div className="flex items-center gap-3"><ShieldMark large /><div><p className="text-[10px] font-bold uppercase tracking-[.19em] text-[#d8c99f]">Digital FIR</p><p className="mt-1 text-sm font-bold text-white">Public service portal</p></div></div>
-                    <span className="rounded-full border border-[#d3c18e]/30 bg-white/5 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[.12em] text-[#e4d5ad]">Secure portal</span>
-                  </div>
-                  <div className="py-8 text-center">
-                    <div className="mx-auto flex h-28 w-28 items-center justify-center rounded-full border border-[#d3bd86]/45 bg-[#ffffff08] shadow-[0_0_0_10px_rgba(255,255,255,.025)]">
-                      <svg viewBox="0 0 100 100" className="h-[84px] w-[84px]" fill="none" aria-hidden="true">
-                        <circle cx="50" cy="50" r="43" stroke="#d5c18f" strokeWidth="1.2" />
-                        <circle cx="50" cy="50" r="36" stroke="#d5c18f" strokeOpacity=".45" strokeDasharray="2 3" />
-                        <path d="M50 20 70 26v17c0 15-8 25-20 32-12-7-20-17-20-32V26l20-6Z" stroke="#e2cf9d" strokeWidth="2" />
-                        <path d="M50 32v29M38 45h24" stroke="#e2cf9d" strokeWidth="2" strokeLinecap="round" />
-                        <circle cx="50" cy="45" r="6" stroke="#e2cf9d" strokeWidth="1.5" />
-                      </svg>
-                    </div>
-                    <p className="mt-6 text-[10px] font-bold uppercase tracking-[.22em] text-[#d4c28f]">Public access</p>
-                    <h2 className="mt-2 font-[Manrope] text-2xl font-bold tracking-tight text-white">Your report. Your reference.</h2>
-                    <p className="mx-auto mt-3 max-w-xs text-xs leading-6 text-[#c0d0c6]">A clear digital route to submit a complaint and follow its progress.</p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-xl border border-white/10 bg-white/[.07] p-4"><p className="text-[9px] font-bold uppercase tracking-[.15em] text-[#b8c9bd]">For citizens</p><p className="mt-2 text-sm font-bold text-white">Submit & track</p></div>
-                    <div className="rounded-xl border border-white/10 bg-white/[.07] p-4"><p className="text-[9px] font-bold uppercase tracking-[.15em] text-[#b8c9bd]">For authorized staff</p><p className="mt-2 text-sm font-bold text-white">Review & manage</p></div>
-                  </div>
-                  <div className="mt-5 flex items-center justify-between border-t border-white/15 pt-4 text-[9px] font-semibold uppercase tracking-[.13em] text-[#aebfb4]"><span>Digital case workflow</span><span>Pakistan · Prototype</span></div>
+            <h1 className="animate-in delay-1 mt-8 text-4xl font-extrabold leading-[1.12] tracking-tight sm:text-5xl lg:text-[66px]">
+              A Smarter Way
+              <br />
+              to Report. <span className="text-[#d9c18c]">A Safer</span>
+              <br />
+              Way to Serve.
+            </h1>
+
+            <p className="animate-in delay-2 mt-7 max-w-xl text-sm leading-8 text-white/90 sm:text-base">
+              A digital platform concept designed to simplify complaint
+              registration, improve case visibility and strengthen the
+              transparency of FIR management.
+            </p>
+
+            <div className="animate-in delay-3 mt-9 flex flex-col gap-4 sm:flex-row">
+              <Link
+                to="/register"
+                className="group inline-flex items-center justify-center gap-3 rounded-xl bg-[#d0b477] px-7 py-4 text-sm font-extrabold text-[#17382c] shadow-xl shadow-black/15 transition hover:-translate-y-1 hover:bg-[#e0c78f]"
+              >
+                Register a Complaint
+                <span className="transition group-hover:translate-x-1">
+                  <ArrowIcon />
+                </span>
+              </Link>
+
+              <Link
+                to="/login"
+                className="inline-flex items-center justify-center gap-3 rounded-xl border border-white/30 bg-white/[0.08] px-7 py-4 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/[0.16]"
+              >
+                Access Your Account
+              </Link>
+            </div>
+
+            <div className="animate-in delay-3 mt-12 flex flex-wrap items-center gap-x-8 gap-y-4 border-t border-white/15 pt-7">
+              <div className="flex items-center gap-3">
+                <ShieldIcon />
+                <div>
+                  <p className="text-xs font-bold">Controlled Access</p>
+                  <p className="mt-1 text-[10px] text-white/55">
+                    Role-based permissions
+                  </p>
+                </div>
+              </div>
+
+              <div className="h-9 w-px bg-white/20" />
+
+              <div className="flex items-center gap-3">
+                <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none">
+                  <path
+                    d="M4 5H20V19H4V5Z M8 9H16M8 13H16M8 17H13"
+                    stroke="#e5cf9d"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <div>
+                  <p className="text-xs font-bold">Digital Records</p>
+                  <p className="mt-1 text-[10px] text-white/55">
+                    Organized case information
+                  </p>
                 </div>
               </div>
             </div>
           </div>
-        </section>
 
-        <section id="services" className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20">
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <div><p className="text-[10px] font-extrabold uppercase tracking-[.2em] text-[#9a7a43]">Online services</p><h2 className="mt-3 font-[Manrope] text-3xl font-extrabold tracking-[-.045em] text-[#1b382f] sm:text-4xl">Public services, made clearer.</h2></div>
-            <p className="max-w-md text-sm leading-7 text-[#718077]">Access the main services through one portal. Sign in to use services associated with your account and assigned permissions.</p>
-          </div>
-          <div className="mt-9 grid gap-4 md:grid-cols-3">
-            {services.map((service) => <article key={service.number} className="group rounded-2xl border border-[#e3e9e2] bg-white p-6 shadow-[0_8px_28px_-22px_rgba(21,54,43,.28)] transition duration-200 hover:-translate-y-1 hover:border-[#c7d5c9] hover:shadow-[0_18px_38px_-24px_rgba(21,54,43,.3)]">
-              <div className="flex items-center justify-between"><div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#edf3ed] text-[#315d49] transition group-hover:bg-[#173d33] group-hover:text-white"><ServiceIcon type={service.icon} /></div><span className="font-[Manrope] text-xs font-extrabold tracking-[.14em] text-[#b2a37e]">{service.number}</span></div>
-              <h3 className="mt-6 font-[Manrope] text-lg font-extrabold tracking-[-.025em] text-[#213d32]">{service.title}</h3><p className="mt-3 text-sm leading-7 text-[#718077]">{service.text}</p>
-              <Link to="/login" className="mt-6 inline-flex items-center gap-2 text-xs font-extrabold text-[#315b47] transition group-hover:gap-3">Continue <span aria-hidden="true">→</span></Link>
-            </article>)}
-          </div>
-        </section>
+          {/* Hero information card */}
+          <div className="animate-in delay-3 relative hidden lg:block">
+            <div className="float-animation relative mx-auto max-w-[390px] rounded-[28px] border border-white/20 bg-white/[0.10] p-5 shadow-2xl shadow-black/20 backdrop-blur-2xl">
+              <div className="flex items-center justify-between border-b border-white/15 pb-5">
+                <div className="flex items-center gap-3">
+                  <PoliceLogo variant="light" />
+                </div>
+                <span className="rounded-full border border-[#d6c18f]/30 bg-[#d6c18f]/10 px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider text-[#ead9ae]">
+                  Portal
+                </span>
+              </div>
 
-        <section id="process" className="border-y border-[#e5e9e2] bg-[#eef2ec]">
-          <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 sm:px-8 md:grid-cols-[.8fr_1.2fr] md:items-center sm:py-20">
-            <div><p className="text-[10px] font-extrabold uppercase tracking-[.2em] text-[#9a7a43]">How it works</p><h2 className="mt-3 font-[Manrope] text-3xl font-extrabold leading-tight tracking-[-.045em] text-[#1b382f]">A guided process from submission to review.</h2><p className="mt-4 text-sm leading-7 text-[#718077]">The portal organizes the information you provide and makes relevant progress updates available through your account.</p></div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {[{n:"01",t:"Create an account",d:"Register with your details and sign in securely."},{n:"02",t:"Submit information",d:"Complete the complaint form with incident details."},{n:"03",t:"Follow progress",d:"Check available status updates in your account."}].map((step) => <div key={step.n} className="rounded-xl border border-[#dfe6dd] bg-white p-5"><span className="font-[Manrope] text-xs font-extrabold tracking-[.15em] text-[#a78a51]">STEP {step.n}</span><h3 className="mt-4 text-sm font-extrabold text-[#244337]">{step.t}</h3><p className="mt-2 text-xs leading-6 text-[#7a887f]">{step.d}</p></div>)}
+              <div className="py-7">
+                <p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#d7c28e]">
+                  Digital FIR System
+                </p>
+                <h2 className="mt-3 text-2xl font-extrabold leading-tight">
+                  Transparency.
+                  <br />
+                  Accountability.
+                  <br />
+                  Better Service.
+                </h2>
+                <p className="mt-4 text-xs leading-6 text-white/85">
+                  A structured digital approach to complaint and case
+                  management.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl border border-white/10 bg-black/15 p-4">
+                  <div className="text-[#d7c28e]">
+                    <ShieldIcon />
+                  </div>
+                  <p className="mt-3 text-xs font-bold">Secure Access</p>
+                  <p className="mt-1 text-[10px] text-white/80">
+                    Permission-based
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-black/15 p-4">
+                  <div className="text-[#d7c28e]">
+                    <ServiceIcon type="file" />
+                  </div>
+                  <p className="mt-3 text-xs font-bold">Case Tracking</p>
+                  <p className="mt-1 text-[10px] text-white/55">
+                    Progress visibility
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.06] p-4">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#d1b477]/15 text-[#e5cf9d]">
+                  <ShieldIcon />
+                </div>
+                <div>
+                  <p className="text-xs font-bold">Digital Case Management</p>
+                  <p className="mt-1 text-[10px] text-white/75">
+                    Designed for transparency and traceability
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 border-t border-white/15 pt-5">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d1b477]/15 text-[#e5cf9d]">
+                    <ShieldIcon />
+                  </div>
+
+                  <div>
+                    <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#d7c28e]">
+                      Digital First
+                    </p>
+                    <p className="mt-1 text-sm font-extrabold text-white">
+                      Service with Integrity
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-        </section>
+        </div>
 
-        <section id="about" className="mx-auto max-w-7xl px-5 py-14 sm:px-8 sm:py-16">
-          <div className="flex flex-col gap-5 rounded-2xl border border-[#e4e9e2] bg-white p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-            <div className="flex items-start gap-4"><ShieldMark /><div><h2 className="font-[Manrope] text-lg font-extrabold text-[#1b382f]">A structured digital case portal</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-[#718077]">Designed to support complaint intake, case tracking and role-based review through a single interface.</p></div></div>
-            <Link to="/login" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-[#cbd6cd] px-5 py-3 text-xs font-extrabold text-[#24483a] transition hover:bg-[#f4f7f3]">Go to portal <span aria-hidden="true">→</span></Link>
+        <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-transparent via-[#d1b477] to-transparent" />
+      </section>
+
+      {/* Trust strip */}
+      <section className="border-b border-[#e6ece7] bg-[#fbfcf9]">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-5 py-7 lg:px-10">
+          <div className="flex items-center gap-3">
+            <div className="text-[#987b43]">
+              <ShieldIcon />
+            </div>
+            <div>
+              <p className="text-xs font-extrabold text-[#18392d]">
+                Secure by Design
+              </p>
+              <p className="mt-1 text-[10px] text-[#829087]">
+                Access-controlled system
+              </p>
+            </div>
           </div>
-        </section>
-      </main>
 
-      <footer className="bg-[#102e27] text-[#c4d1c8]">
-        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-8 sm:px-8 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-3"><ShieldMark /><div><p className="text-sm font-extrabold text-white">Digital FIR</p><p className="mt-1 text-[10px] text-[#9eb0a4]">Digital complaint and case management portal</p></div></div>
-          <p className="max-w-xl text-[10px] leading-5 text-[#9eb0a4]">Academic prototype for demonstration purposes. This portal is not a live Pakistan Police service and must not be used to submit real complaints or personal information.</p>
-          <p className="text-[10px] text-[#9eb0a4]">© 2026 Digital FIR Prototype</p>
+          <div className="hidden h-9 w-px bg-[#e6ece7] sm:block" />
+
+          <div className="flex items-center gap-3">
+            <div className="text-[#987b43]">
+              <ServiceIcon type="file" />
+            </div>
+            <div>
+              <p className="text-xs font-extrabold text-[#18392d]">
+                Digital Documentation
+              </p>
+              <p className="mt-1 text-[10px] text-[#829087]">
+                Structured case records
+              </p>
+            </div>
+          </div>
+
+          <div className="hidden h-9 w-px bg-[#e6ece7] sm:block" />
+
+          <div className="flex items-center gap-3">
+            <div className="text-[#987b43]">
+              <ServiceIcon type="search" />
+            </div>
+            <div>
+              <p className="text-xs font-extrabold text-[#18392d]">
+                Case Traceability
+              </p>
+              <p className="mt-1 text-[10px] text-[#829087]">
+                Workflow visibility
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Services */}
+      <section id="services" className="scroll-mt-20 px-5 py-24 lg:px-10">
+        <div className="mx-auto max-w-7xl">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-[10px] font-extrabold uppercase tracking-[.24em] text-[#a1854d]">
+              Our Digital Services
+            </p>
+            <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-[#15392e] sm:text-4xl">
+              Public Services, Simplified.
+            </h2>
+            <p className="mt-5 text-sm leading-7 text-[#77877d]">
+              Access essential complaint and case management services through
+              one organized digital platform.
+            </p>
+          </div>
+
+          <div className="mt-14 grid gap-6 md:grid-cols-3">
+            {services.map((service, index) => (
+              <div
+                key={service.number}
+                className={`service-card animate-in delay-${index + 1} group rounded-[22px] border border-[#e5ebe6] bg-[#fffefa] p-7 shadow-[0_8px_30px_rgba(20,50,35,.04)]`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#edf4ef] text-[#174737] transition group-hover:bg-[#123b32] group-hover:text-[#e6d09d]">
+                    <ServiceIcon type={service.icon} />
+                  </div>
+                  <span className="text-sm font-extrabold text-[#9a865d]">
+                    {service.number}
+                  </span>
+                </div>
+
+                <h3 className="mt-7 text-lg font-extrabold text-[#18392e]">
+                  {service.title}
+                </h3>
+
+                <p className="mt-3 min-h-[72px] text-sm leading-7 text-[#7a8980]">
+                  {service.description}
+                </p>
+
+                <Link
+                  to={service.link}
+                  className="mt-6 inline-flex items-center gap-3 text-xs font-extrabold text-[#174737] transition group-hover:gap-4"
+                >
+                  {service.action}
+                  <ArrowIcon />
+                </Link>
+
+                <div className="mt-7 h-[2px] w-10 rounded-full bg-[#c5a66b] transition-all group-hover:w-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section
+        id="process"
+        className="scroll-mt-20 border-y border-[#e5ebe6] bg-[#edf3ed] px-5 py-24 lg:px-10"
+      >
+        <div className="mx-auto max-w-7xl">
+          <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:items-center">
+            <div>
+              <p className="text-[10px] font-extrabold uppercase tracking-[.23em] text-[#876b35]">
+                Simple Process
+              </p>
+              <h2 className="mt-4 text-3xl font-extrabold leading-tight text-[#15392e] sm:text-4xl">
+                From Complaint
+                <br />
+                to Case Tracking.
+              </h2>
+              <p className="mt-5 max-w-md text-sm leading-8 text-[#77877d]">
+                A structured process helps citizens submit information and
+                follow the progress of their complaints.
+              </p>
+              <Link
+                to="/register"
+                className="mt-8 inline-flex items-center gap-3 rounded-xl bg-[#123b32] px-6 py-4 text-sm font-bold text-white shadow-lg transition hover:-translate-y-1 hover:bg-[#1c5041]"
+              >
+                Start Registration <ArrowIcon />
+              </Link>
+            </div>
+
+            <div className="space-y-5">
+              {[
+                {
+                  n: "01",
+                  title: "Create Your Account",
+                  desc: "Register with your details to access the digital portal.",
+                },
+                {
+                  n: "02",
+                  title: "Submit Your Complaint",
+                  desc: "Provide the incident information through the complaint form.",
+                },
+                {
+                  n: "03",
+                  title: "Follow Case Progress",
+                  desc: "Sign in to review updates and the available case status.",
+                },
+              ].map((step, i) => (
+                <div
+                  key={step.n}
+                  className="animate-in flex gap-5 rounded-2xl border border-[#e0e9e1] bg-[#fffefa] p-6 shadow-sm"
+                  style={{ animationDelay: `${i * 150}ms` }}
+                >
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#123b32] text-sm font-extrabold text-[#e2ca91]">
+                    {step.n}
+                  </div>
+                  <div>
+                    <h3 className="text-base font-extrabold text-[#18392e]">
+                      {step.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-6 text-[#7a8980]">
+                      {step.desc}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* About */}
+      <section id="about" className="scroll-mt-20 px-5 py-24 lg:px-10">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-2">
+          <div className="relative">
+            <div className="absolute -left-4 -top-4 h-32 w-32 rounded-tl-[40px] border-l-2 border-t-2 border-[#c5a66b]" />
+            <div className="premium-green-card relative overflow-hidden rounded-[26px] p-9 text-white sm:p-12">
+              <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full border border-white/10" />
+              <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10" />
+
+              <div className="relative">
+                <PoliceLogo large variant="light"/>
+                <h3 className="mt-12 max-w-sm text-3xl font-extrabold leading-tight">
+                  Building Trust Through Digital Transparency.
+                </h3>
+                <p className="mt-5 max-w-sm text-sm leading-7 text-white/75">
+                  A technology-driven approach to organizing complaint
+                  registration, FIR workflows and case records.
+                </p>
+                <div className="mt-8 h-px w-full bg-white/20" />
+                <p className="mt-5 text-[10px] font-bold uppercase tracking-[.2em] text-[#e4cb91]">
+                  Digital FIR Management System
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <p className="text-[10px] font-extrabold uppercase tracking-[.23em] text-[#a1854d]">
+              About The Platform
+            </p>
+            <h2 className="mt-4 text-3xl font-extrabold leading-tight text-[#15392e] sm:text-4xl">
+              Technology Supporting Better Public Service.
+            </h2>
+            <p className="mt-6 text-sm leading-8 text-[#77877d]">
+              Digital FIR is an academic project concept designed around a
+              modern digital complaint and First Information Report management
+              workflow for a conceptual Pakistan Police environment.
+            </p>
+            <p className="mt-4 text-sm leading-8 text-[#77877d]">
+              The proposed system focuses on controlled access, organized
+              records, case traceability and document integrity.
+            </p>
+
+            <div className="mt-8 grid grid-cols-2 gap-4">
+              <div className="rounded-2xl border border-[#e5ebe6] bg-[#fffefa] p-5 shadow-sm">
+                <p className="text-sm font-extrabold text-[#174737]">
+                  Accountability
+                </p>
+                <p className="mt-2 text-xs leading-6 text-[#849188]">
+                  Structured case workflows and activity records.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#e5ebe6] bg-[#fffefa] p-5 shadow-sm">
+                <p className="text-sm font-extrabold text-[#174737]">
+                  Transparency
+                </p>
+                <p className="mt-2 text-xs leading-6 text-[#849188]">
+                  Clearer visibility of complaint progress.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="px-5 pb-20 lg:px-10">
+        <div className="premium-cta-card relative mx-auto max-w-7xl overflow-hidden rounded-[28px] px-7 py-14 text-center text-white sm:px-14">
+          <div className="pointer-events-none absolute -left-20 -top-28 h-72 w-72 rounded-full border border-white/[0.08]" />
+          <div className="pointer-events-none absolute -right-16 -bottom-32 h-80 w-80 rounded-full border border-white/[0.08]" />
+
+          <div className="relative">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[#d5bc83]/40 bg-white/[0.08] text-[#e8d29e] shadow-inner">
+              <ShieldIcon />
+            </div>
+            <h2 className="mt-6 text-2xl font-extrabold sm:text-3xl">
+              Access the Digital FIR Portal
+            </h2>
+            <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-white/75">
+              Create an account or sign in to access the available digital
+              complaint and case management services.
+            </p>
+            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link
+                to="/register"
+                className="rounded-xl bg-[#d2b77c] px-7 py-4 text-sm font-extrabold text-[#17382c] shadow-lg transition hover:-translate-y-1 hover:bg-[#e2ca91]"
+              >
+                Create Account
+              </Link>
+              <Link
+                to="/login"
+                className="rounded-xl border border-white/30 bg-white/[0.04] px-7 py-4 text-sm font-bold text-white transition hover:bg-white/10"
+              >
+                Sign In
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-[#e5ebe6] bg-[#fbfcf9]">
+        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 px-5 py-10 sm:flex-row sm:items-center lg:px-10">
+          <div>
+            <PoliceLogo variant="dark" />
+            <p className="mt-4 max-w-sm text-xs leading-6 text-[#849188]">
+              A digital complaint and FIR management system concept for improved
+              transparency and case traceability.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-6 text-xs font-semibold text-[#65766b]">
+            <a href="#home" className="hover:text-[#123b32]">
+              Home
+            </a>
+            <a href="#services" className="hover:text-[#123b32]">
+              Services
+            </a>
+            <a href="#about" className="hover:text-[#123b32]">
+              About
+            </a>
+            <Link to="/login" className="hover:text-[#123b32]">
+              Sign In
+            </Link>
+          </div>
+        </div>
+
+        <div className="border-t border-[#edf1ed] px-5 py-5 text-center">
+          <p className="text-[10px] leading-5 text-[#89958d]">
+            © {new Date().getFullYear()} Digital FIR Management System. Academic
+            prototype — not an official Pakistan Police website.
+          </p>
         </div>
       </footer>
     </div>
