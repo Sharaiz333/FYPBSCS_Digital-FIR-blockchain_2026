@@ -551,6 +551,15 @@ export function DashboardPage() {
                               Track FIR
                             </Link>
                           )}
+                          {auth.role === "investigating_officer" &&
+                            f.status === "investigation_in_progress" && (
+                              <Link
+                                to={`/firs/${f.fir_id}/workspace`}
+                                className={BTN_PRIMARY}
+                              >
+                                Evidence & Activity
+                              </Link>
+                            )}
                           {auth.role === "supervisory_officer" &&
                             f.status === "registered" && (
                               <>
@@ -980,7 +989,7 @@ export function DashboardPage() {
         <p className="mt-2 text-xs leading-5 text-[#81775f]">
           This academic prototype stores case records in the configured database
           and records application audit events. A live Hyperledger Fabric
-          network, on-chain transaction viewer and evidence-file management are
+          network and on-chain transaction viewer are
           not present in this version.
         </p>
       </section>

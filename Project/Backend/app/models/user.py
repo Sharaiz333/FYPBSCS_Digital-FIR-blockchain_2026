@@ -1,4 +1,3 @@
-
 import uuid
 from datetime import datetime, timezone
 
@@ -38,5 +37,8 @@ class User(SQLModel, table=True):
     verified_by: str | None = Field(default=None, foreign_key="users.user_id")
     verified_at: datetime | None = None
     rejection_reason: str | None = None
+
+    # Police station assigned by the verifying officer when a citizen is approved.
+    station_id: str | None = Field(default=None, foreign_key="police_stations.station_id", index=True)
 
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

@@ -11,12 +11,13 @@ class Evidence(SQLModel, table=True):
 
     evidence_id: str = Field(default_factory=lambda: str(uuid.uuid4()), primary_key=True)
     fir_id: str = Field(foreign_key="firs.fir_id", index=True)
-    evidence_type: EvidenceType
-    description: str
+    evidence_type: EvidenceType = Field(default=EvidenceType.OTHER)
+    description: str = ""
+    original_filename: str
     collected_by: str = Field(foreign_key="users.user_id")
     collection_time: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    file_reference: str | None = None  # relative path in EVIDENCE_STORAGE_DIR
-    file_hash: str | None = None  # SHA-256 hex digest, computed at upload time
+    file_reference: str
+    file_hash: str
     blockchain_tx_id: str | None = None
     last_verified_at: datetime | None = None
     last_verification_result: bool | None = None

@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import audit, auth, complaints, firs, stations, users, verification
+from app.api import audit, auth, complaints, evidence, fir_documents, firs, investigations, stations, users, verification
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -9,7 +9,7 @@ settings = get_settings()
 app = FastAPI(
     title="Digital FIR Management System API",
     description="Blockchain-backed Digital FIR Management System - BSCS FYP",
-    version="0.1.0",
+    version="0.2.0",
 )
 
 app.add_middleware(
@@ -26,6 +26,9 @@ app.include_router(verification.router)
 app.include_router(stations.router)
 app.include_router(complaints.router)
 app.include_router(firs.router)
+app.include_router(fir_documents.router)
+app.include_router(evidence.router)
+app.include_router(investigations.router)
 app.include_router(audit.router)
 
 

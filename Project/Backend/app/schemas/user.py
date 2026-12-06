@@ -22,6 +22,25 @@ class UserUpdate(BaseModel):
     is_active: bool | None = None
 
 
+class UserProfileRead(BaseModel):
+    """The signed-in user's own profile, including the details police verified."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    user_id: str
+    full_name: str
+    username: str
+    email: str | None
+    role: RoleName
+    is_active: bool
+    created_at: datetime
+    cnic: str | None = None
+    phone: str | None = None
+    address: str | None = None
+    station_id: str | None = None
+    station_name: str | None = None
+
+
 class UserRead(BaseModel):
     # No password_hash here, so it can never leak through the API.
     model_config = ConfigDict(from_attributes=True)

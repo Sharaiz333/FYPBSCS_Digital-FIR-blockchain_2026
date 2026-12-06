@@ -6,6 +6,7 @@ import {
   fetchCitizensForVerification,
 } from "../services/registration";
 import { PendingCitizen } from "../types/registration";
+import { listStations, StationRecord } from "../services/complaints";
 
 type PendingAction = { id: string; type: "approve" | "reject" };
 
@@ -18,6 +19,8 @@ export function VerificationQueuePage() {
   const [busy, setBusy] = useState(false);
   const [rowError, setRowError] = useState("");
   const [notice, setNotice] = useState("");
+  const [stations, setStations] = useState<StationRecord[]>([]);
+  const [stationId, setStationId] = useState("");
 
   async function load() {
     setLoading(true);
@@ -33,11 +36,15 @@ export function VerificationQueuePage() {
 
   useEffect(() => {
     load();
+    listStations()
+      .then(setStations)
+      .catch(() => setLoadError("Police stations could not be loaded."));
   }, []);
 
   function startAction(id: string, type: "approve" | "reject") {
     setAction({ id, type });
     setReason("");
+    setStationId("");
     setRowError("");
   }
 
@@ -47,6 +54,10 @@ export function VerificationQueuePage() {
       setRowError("Enter a reason for rejecting this registration.");
       return;
     }
+    if (action.type === "approve" && !stationId) {
+      setRowError("Select the police station this citizen belongs to.");
+      return;
+    }
     setBusy(true);
     setRowError("");
     try {
@@ -54,6 +65,7 @@ export function VerificationQueuePage() {
         action.id,
         action.type === "approve",
         reason.trim() || undefined,
+        action.type === "approve" ? stationId : undefined,
       );
       const person = citizens.find((c) => c.user_id === action.id);
       setNotice(
@@ -190,11 +202,36 @@ export function VerificationQueuePage() {
               {isActive && action && (
                 <div className="mt-4 rounded-2xl border border-[#e0e9e1] bg-[#edf3ed] p-4">
                   {action.type === "approve" ? (
-                    <p className="text-sm leading-6 text-[#41584b]">
-                      Confirm that you have checked this person's{" "}
-                      <strong>original CNIC</strong> and the details above
-                      match. They will be able to log in immediately.
-                    </p>
+                    <div>
+                      <p className="text-sm leading-6 text-[#41584b]">
+                        Confirm that you have checked this person's{" "}
+                        <strong>original CNIC</strong> and the details above
+                        match. They will be able to log in immediately.
+                      </p>
+                      <label
+                        htmlFor="assign-station"
+                        className="mb-1.5 mt-4 block text-sm font-bold text-[#41584b]"
+                      >
+                        Assign police station
+                      </label>
+                      <select
+                        id="assign-station"
+                        value={stationId}
+                        onChange={(event) => setStationId(event.target.value)}
+                        className="w-full rounded-xl border border-[#dfe7e1] bg-[#fbfcf9] px-3.5 py-2.5 text-sm text-[#18352c] outline-none transition focus:border-[#c5a66b] focus:bg-white focus:ring-4 focus:ring-[#c5a66b]/15"
+                      >
+                        <option value="">Select a station…</option>
+                        {stations.map((station) => (
+                          <option
+                            key={station.station_id}
+                            value={station.station_id}
+                          >
+                            {station.name}
+                            {station.location ? ` (${station.location})` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   ) : (
                     <div>
                       <label

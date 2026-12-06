@@ -6,6 +6,7 @@ from sqlmodel import Session, select
 from app.core.database import get_session
 from app.core.deps import require_role
 from app.models.enums import RoleName, VerificationStatus
+from app.models.station import PoliceStation
 from app.models.user import User
 from app.schemas.verification import PendingCitizenRead, VerificationDecision
 
@@ -43,6 +44,12 @@ def decide_citizen_registration(
         raise HTTPException(status.HTTP_409_CONFLICT, "This registration has already been decided")
     if not decision.approve and not (decision.reason and decision.reason.strip()):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A reason is required to reject a registration")
+
+    if decision.approve:
+        station = session.get(PoliceStation, decision.station_id) if decision.station_id else None
+        if not station or not station.is_active:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Select a valid police station to approve this registration")
+        citizen.station_id = station.station_id
 
     citizen.verification_status = VerificationStatus.VERIFIED if decision.approve else VerificationStatus.REJECTED
     citizen.verified_by = officer.user_id

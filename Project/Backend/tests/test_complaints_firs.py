@@ -8,6 +8,7 @@ from sqlmodel import Session
 from app.core.database import engine
 from app.core.security import hash_password
 from app.models.enums import RoleName
+from app.models.station import PoliceStation  # noqa: F401
 from app.models.user import User
 
 YEAR = datetime.now(timezone.utc).year
@@ -62,7 +63,15 @@ def world(client):
     r = client.post("/stations", json={"name": "Saddar Police Station", "location": "Rawalpindi"},
                     headers=headers["admin"])
     assert r.status_code == 201
-    return {"ids": ids, "h": headers, "station": r.json()["station_id"]}
+    station_id = r.json()["station_id"]
+    # Citizens file from their verified profile: identity and station live on the account.
+    with Session(engine) as s:
+        for key, cnic in (("citizen", "12345-1234567-1"), ("citizen2", "22222-2222222-2")):
+            user = s.get(User, ids[key])
+            user.cnic, user.phone, user.address, user.station_id = cnic, "0300-1234567", "House 1, Rawalpindi", station_id
+            s.add(user)
+        s.commit()
+    return {"ids": ids, "h": headers, "station": station_id}
 
 
 # ----------------------------------------------------------------- stations
@@ -116,9 +125,16 @@ def test_complaint_validation(client, world, override, label):
     assert r.status_code == 422, label
 
 
-def test_complaint_with_unknown_station_rejected(client, world):
-    r = client.post("/complaints", json=_complaint_body("no-such-station"), headers=world["h"]["citizen"])
+def test_walk_in_complaint_with_unknown_station_rejected(client, world):
+    r = client.post("/complaints", json=_complaint_body("no-such-station"), headers=world["h"]["officer"])
     assert r.status_code == 422
+
+
+def test_citizen_without_assigned_station_cannot_file(client, world):
+    _make_user("no_station_citizen", RoleName.CITIZEN)
+    h = _auth(client, "no_station_citizen")
+    r = client.post("/complaints", json=_complaint_body(world["station"]), headers=h)
+    assert r.status_code == 422 and "station" in r.json()["detail"].lower()
 
 
 def test_who_may_file_and_who_may_list_complaints(client, world):
@@ -264,7 +280,7 @@ def test_fir_visibility_and_personal_data_rules(client, world):
     assert client.get(f"/firs/{fid}", headers=h["citizen2"]).status_code == 404
     # police and the assigned IO see the complainant; the auditor does not (data minimisation)
     for role in ("officer", "supervisor", "io2"):
-        assert client.get(f"/firs/{fid}", headers=h[role]).json()["complainant"]["name"] == "Ali Khan"
+        assert client.get(f"/firs/{fid}", headers=h[role]).json()["complainant"]["name"] == "Citizen A"
     assert client.get(f"/firs/{fid}", headers=h["auditor"]).json()["complainant"] is None
     # admin manages users, not cases
     assert client.get("/firs", headers=h["admin"]).status_code == 403
@@ -325,3 +341,15 @@ def test_second_fir_gets_next_number(client, world):
     client.post(f"/complaints/{cid}/start-review", headers=h["officer"])
     fir = client.post(f"/complaints/{cid}/register", headers=h["officer"]).json()
     assert fir["fir_number"] == f"FIR-{YEAR}-000002"
+
+
+# Kept last: it files an extra complaint, which would change counts in earlier tests.
+def test_citizen_cannot_override_station_or_identity(client, world):
+    """A citizen's station and personal details come from the verified account, not the request."""
+    body = _complaint_body("no-such-station", complainant_name="Someone Else", complainant_cnic="99999-9999999-9")
+    r = client.post("/complaints", json=body, headers=world["h"]["citizen2"])
+    assert r.status_code == 201
+    data = r.json()
+    assert data["station_id"] == world["station"]
+    assert data["complainant_name"] == "Citizen B"
+    assert data["complainant_cnic"] == "22222-2222222-2"

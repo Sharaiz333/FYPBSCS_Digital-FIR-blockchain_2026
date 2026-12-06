@@ -4,7 +4,9 @@ import { useAuth } from "../context/AuthContext";
 import { FormField } from "../components/FormField";
 import { CRIME_CATEGORIES } from "../constants/complaintOptions";
 import {
+  fetchMyProfile,
   listStations,
+  MyProfile,
   StationRecord,
   submitComplaint,
 } from "../services/complaints";
@@ -45,6 +47,17 @@ function inputStyle(hasError: boolean) {
   }`;
 }
 
+/* Fields copied from the officer-verified citizen profile (shown read-only to citizens) */
+function profileValues(p: MyProfile): Partial<ComplaintFormValues> {
+  return {
+    stationId: p.station_id ?? "",
+    complainantName: p.full_name,
+    complainantCnic: p.cnic ?? "", 
+    complainantPhone: p.phone ?? "",
+    complainantAddress: p.address ?? "",
+  };
+}
+
 export function ComplaintNewPage() {
   const { auth } = useAuth();
   const isOfficer = auth?.role === "police_officer";
@@ -64,6 +77,7 @@ export function ComplaintNewPage() {
   const [stations, setStations] = useState<StationRecord[]>([]);
   const [stationsError, setStationsError] = useState("");
   useEffect(() => {
+    if (!isOfficer) return; // citizens use the station assigned when police approved their registration
     listStations()
       .then(setStations)
       .catch(() =>
@@ -71,7 +85,24 @@ export function ComplaintNewPage() {
           "Police stations could not be loaded. Check the backend connection.",
         ),
       );
-  }, []);
+  }, [isOfficer]);
+
+  // Citizens: load the verified profile (name, CNIC, mobile, address, assigned station).
+  const [profile, setProfile] = useState<MyProfile | null>(null);
+  const [profileError, setProfileError] = useState("");
+  useEffect(() => {
+    if (isOfficer || !auth) return;
+    fetchMyProfile()
+      .then((p) => {
+        setProfile(p);
+        setValues((current) => ({ ...current, ...profileValues(p) }));
+      })
+      .catch(() =>
+        setProfileError(
+          "Your verified details could not be loaded. Check the backend connection.",
+        ),
+      );
+  }, [isOfficer, auth?.userId]);
 
   // Errors are always calculated from the current values. They are only
   // SHOWN for fields the user has left, or for every field after a submit
@@ -125,6 +156,17 @@ export function ComplaintNewPage() {
 
     const firstInvalid = (Object.keys(allErrors) as FieldName[])[0];
     if (firstInvalid || !declared) {
+      // Read-only profile fields have no input to focus, so explain the problem instead.
+      if (
+        firstInvalid &&
+        !isOfficer &&
+        !document.getElementById(firstInvalid)
+      ) {
+        setSubmitError(
+          "Your verified profile or assigned police station is incomplete. Please contact your police station.",
+        );
+        return;
+      }
       // Move the keyboard focus to the first problem.
       if (firstInvalid) document.getElementById(firstInvalid)?.focus();
       return;
@@ -146,7 +188,11 @@ export function ComplaintNewPage() {
   }
 
   function fileAnother() {
-    setValues({ ...EMPTY_VALUES, complainantName: defaultName });
+    setValues({
+      ...EMPTY_VALUES,
+      complainantName: defaultName,
+      ...(profile ? profileValues(profile) : {}),
+    });
     setTouched({});
     setDeclared(false);
     setSubmitAttempted(false);
@@ -228,27 +274,27 @@ export function ComplaintNewPage() {
       <form onSubmit={handleSubmit} noValidate className="space-y-6">
         {/* Incident details */}
         <section className={CARD}>
-          <h2 className={SECTION_TITLE}>
-            {isOfficer ? "Citizen / Complainant Details" : "Your details"}
-          </h2>
+          <h2 className={SECTION_TITLE}>Incident details</h2>
           <div className="mb-4 h-[2px] w-10 rounded-full bg-[#c5a66b]" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField
-              id="stationId"
-              label="Police station"
-              required
-              error={visibleErrors.stationId}
-            >
-              <select {...fieldProps("stationId")}>
-                <option value="">Select a station…</option>
-                {stations.map((station) => (
-                  <option key={station.station_id} value={station.station_id}>
-                    {station.name}
-                    {station.location ? ` (${station.location})` : ""}
-                  </option>
-                ))}
-              </select>
-            </FormField>
+            {isOfficer && (
+              <FormField
+                id="stationId"
+                label="Police station"
+                required
+                error={visibleErrors.stationId}
+              >
+                <select {...fieldProps("stationId")}>
+                  <option value="">Select a station…</option>
+                  {stations.map((station) => (
+                    <option key={station.station_id} value={station.station_id}>
+                      {station.name}
+                      {station.location ? ` (${station.location})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            )}
 
             <FormField
               id="crimeCategory"
@@ -312,70 +358,134 @@ export function ComplaintNewPage() {
           </div>
         </section>
 
-        {/* Complainant details */}
-        <section className={CARD}>
-          <h2 className={SECTION_TITLE}>Your details</h2>
-          <p className="mb-4 text-xs text-[#829087]">
-            Stored securely off-chain. Personal details are never written to the
-            blockchain.
-          </p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField
-              id="complainantName"
-              label="Full name"
-              required
-              error={visibleErrors.complainantName}
-            >
-              <input
-                type="text"
-                autoComplete="name"
-                maxLength={100}
-                {...fieldProps("complainantName")}
-              />
-            </FormField>
+        {/* Citizen: verified details, read-only */}
+        {!isOfficer && (
+          <section className={CARD}>
+            <h2 className={SECTION_TITLE}>Your verified details</h2>
+            <p className="mb-4 text-xs text-[#829087]">
+              These details were verified by police during registration and
+              cannot be changed here.
+            </p>
+            {profileError ? (
+              <p
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+              >
+                {profileError}
+              </p>
+            ) : !profile ? (
+              <p className="text-sm text-[#77877d]">Loading your details…</p>
+            ) : (
+              <dl className="grid grid-cols-1 gap-4 rounded-2xl border border-[#e0e9e1] bg-[#edf3ed] p-4 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#a1854d]">
+                    Full name
+                  </dt>
+                  <dd className="mt-1 font-bold text-[#18392e]">
+                    {profile.full_name}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#a1854d]">
+                    CNIC
+                  </dt>
+                  <dd className="mt-1 font-mono text-[#18392e]">
+                    {profile.cnic}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#a1854d]">
+                    Mobile number
+                  </dt>
+                  <dd className="mt-1 text-[#18392e]">{profile.phone}</dd>
+                </div>
+                <div>
+                  <dt className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#a1854d]">
+                    Address
+                  </dt>
+                  <dd className="mt-1 text-[#18392e]">
+                    {profile.address || "—"}
+                  </dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#a1854d]">
+                    Police station
+                  </dt>
+                  <dd className="mt-1 font-bold text-[#18392e]">
+                    {profile.station_name || "Not assigned yet"}
+                  </dd>
+                </div>
+              </dl>
+            )}
+          </section>
+        )}
 
-            <FormField
-              id="complainantCnic"
-              label="CNIC"
-              required
-              hint="Format: 12345-1234567-1"
-              error={visibleErrors.complainantCnic}
-            >
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder="12345-1234567-1"
-                maxLength={15}
-                {...fieldProps("complainantCnic")}
-              />
-            </FormField>
+        {/* Officer (walk-in): editable complainant details */}
+        {isOfficer && (
+          <section className={CARD}>
+            <h2 className={SECTION_TITLE}>Complainant details</h2>
+            <p className="mb-4 text-xs text-[#829087]">
+              Stored securely off-chain. Personal details are never written to
+              the blockchain.
+            </p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField
+                id="complainantName"
+                label="Full name"
+                required
+                error={visibleErrors.complainantName}
+              >
+                <input
+                  type="text"
+                  autoComplete="name"
+                  maxLength={100}
+                  {...fieldProps("complainantName")}
+                />
+              </FormField>
 
-            <FormField
-              id="complainantPhone"
-              label="Mobile number"
-              required
-              hint="Example: 0300-1234567"
-              error={visibleErrors.complainantPhone}
-            >
-              <input
-                type="tel"
-                autoComplete="tel"
-                placeholder="0300-1234567"
-                maxLength={12}
-                {...fieldProps("complainantPhone")}
-              />
-            </FormField>
+              <FormField
+                id="complainantCnic"
+                label="CNIC"
+                required
+                hint="Format: 12345-1234567-1"
+                error={visibleErrors.complainantCnic}
+              >
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="12345-1234567-1"
+                  maxLength={15}
+                  {...fieldProps("complainantCnic")}
+                />
+              </FormField>
 
-            <FormField id="complainantAddress" label="Address">
-              <input
-                type="text"
-                autoComplete="street-address"
-                maxLength={200}
-                {...fieldProps("complainantAddress")}
-              />
-            </FormField>
-          </div>
-        </section>
+              <FormField
+                id="complainantPhone"
+                label="Mobile number"
+                required
+                hint="Example: 0300-1234567"
+                error={visibleErrors.complainantPhone}
+              >
+                <input
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="0300-1234567"
+                  maxLength={12}
+                  {...fieldProps("complainantPhone")}
+                />
+              </FormField>
+
+              <FormField id="complainantAddress" label="Address">
+                <input
+                  type="text"
+                  autoComplete="street-address"
+                  maxLength={200}
+                  {...fieldProps("complainantAddress")}
+                />
+              </FormField>
+            </div>
+          </section>
+        )}
 
         {/* Optional information */}
         <section className={CARD}>
@@ -451,7 +561,11 @@ export function ComplaintNewPage() {
           <Link to="/" className={BTN_OUTLINE}>
             Cancel
           </Link>
-          <button type="submit" disabled={isSubmitting} className={BTN_PRIMARY}>
+          <button
+            type="submit"
+            disabled={isSubmitting || (!isOfficer && !profile)}
+            className={BTN_PRIMARY}
+          >
             {isSubmitting ? "Submitting…" : "Submit complaint"}
           </button>
         </div>

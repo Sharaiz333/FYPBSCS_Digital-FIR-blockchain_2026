@@ -6,7 +6,8 @@ from app.core.deps import get_current_user, require_role
 from app.core.security import hash_password
 from app.models.enums import RoleName
 from app.models.user import User
-from app.schemas.user import UserCreate, UserRead, UserUpdate
+from app.models.station import PoliceStation
+from app.schemas.user import UserCreate, UserProfileRead, UserRead, UserUpdate
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -14,9 +15,16 @@ router = APIRouter(prefix="/users", tags=["users"])
 # the word "me" as a user id.
 
 
-@router.get("/me", response_model=UserRead)
-def read_my_profile(current_user: User = Depends(get_current_user)):
-    return current_user
+@router.get("/me", response_model=UserProfileRead)
+def read_my_profile(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    profile = UserProfileRead.model_validate(current_user)
+    if current_user.station_id:
+        station = session.get(PoliceStation, current_user.station_id)
+        profile.station_name = station.name if station else None
+    return profile
 
 
 @router.post("", response_model=UserRead, status_code=status.HTTP_201_CREATED)

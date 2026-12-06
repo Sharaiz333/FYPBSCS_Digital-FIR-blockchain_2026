@@ -23,8 +23,11 @@ class PendingCitizenRead(BaseModel):
     created_at: datetime
     verified_at: datetime | None
     rejection_reason: str | None
+    station_id: str | None = None
 
 
 class VerificationDecision(BaseModel):
     approve: bool
     reason: str | None = Field(default=None, max_length=300)
+    # Required when approving: the station this citizen belongs to.
+    station_id: str | None = None

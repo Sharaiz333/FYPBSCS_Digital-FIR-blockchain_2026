@@ -43,16 +43,33 @@ def to_complaint_reads(session: Session, complaints: list[Complaint]) -> list[Co
 
 
 def create_complaint(session: Session, data: ComplaintCreate, actor: User) -> Complaint:
-    station = session.get(PoliceStation, data.station_id)
-    if not station or not station.is_active:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown or inactive police station")
-
     # A police officer filing here is recording a walk-in complainant's complaint;
     # a citizen is filing their own.
     on_behalf = actor.role == RoleName.POLICE_OFFICER
+    values = data.model_dump()
+    if not on_behalf:
+        # A citizen cannot choose their station or edit their identity: both come
+        # from the account that police verified, whatever the request body says.
+        if not actor.station_id:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "No police station has been assigned to your account. Please contact your police station.",
+            )
+        values.update(
+            station_id=actor.station_id,
+            complainant_name=actor.full_name,
+            complainant_cnic=actor.cnic or values["complainant_cnic"],
+            complainant_phone=actor.phone or values["complainant_phone"],
+            complainant_address=actor.address,
+        )
+
+    station = session.get(PoliceStation, values["station_id"])
+    if not station or not station.is_active:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown or inactive police station")
+
     complaint = Complaint(
         reference_number=next_reference(session, Complaint.reference_number, "CMP"),
-        **data.model_dump(),
+        **values,
         complainant_user_id=None if on_behalf else actor.user_id,
         filed_by_user_id=actor.user_id,
         filed_on_behalf=on_behalf,

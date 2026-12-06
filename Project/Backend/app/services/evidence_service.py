@@ -1,126 +1,170 @@
+import hashlib
 import os
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 
 from fastapi import HTTPException, UploadFile, status
+from sqlmodel import Session, select
 
-from sqlmodel import Session
-
-from app.core.config import get_settings
-from app.models.enums import BlockchainTxType, EvidenceType
+from app.models.audit import AuditLog
+from app.models.enums import EvidenceType, FIRStatus, RoleName
 from app.models.evidence import Evidence
+from app.models.fir import FIR
 from app.models.user import User
-from app.services.audit_service import cache_blockchain_tx, write_audit_log
-from app.services.blockchain_client import blockchain_client
-from app.services.fir_service import get_fir_or_404
-from app.utils.hashing import hash_file
 
-settings = get_settings()
+EVIDENCE_STORAGE_DIR = Path(os.getenv("EVIDENCE_STORAGE_DIR", "storage/evidence")).resolve()
+MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", "10"))
+ALLOWED_EXTENSIONS = {item.strip().lower() for item in os.getenv("ALLOWED_EXTENSIONS", ".pdf,.jpg,.jpeg,.png").split(",") if item.strip()}
+_ALLOWED_SIGNATURES = {
+    ".pdf": (b"%PDF-",),
+    ".jpg": (b"\xff\xd8\xff",),
+    ".jpeg": (b"\xff\xd8\xff",),
+    ".png": (b"\x89PNG\r\n\x1a\n",),
+}
 
 
-def _validate_upload(file: UploadFile) -> str:
-    ext = os.path.splitext(file.filename or "")[1].lower()
-    if ext not in settings.allowed_extensions_list:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            f"File type '{ext}' not allowed. Allowed: {settings.allowed_extensions_list}",
-        )
-    return ext
+def _get_accessible_fir(session: Session, fir_id: str, actor: User, *, upload: bool = False) -> FIR:
+    fir = session.get(FIR, fir_id)
+    if fir is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "FIR not found")
+
+    if actor.role == RoleName.INVESTIGATING_OFFICER:
+        if fir.assigned_io != actor.user_id:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "This FIR is not assigned to you")
+    elif actor.role not in (
+        RoleName.POLICE_OFFICER,
+        RoleName.SUPERVISORY_OFFICER,
+        RoleName.AUDIT_REVIEW_OFFICER,
+    ):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You cannot access FIR evidence")
+
+    if upload:
+        if actor.role != RoleName.INVESTIGATING_OFFICER:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the assigned Investigating Officer can upload evidence")
+        if fir.status != FIRStatus.INVESTIGATION_IN_PROGRESS:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Evidence can only be uploaded while investigation is in progress")
+    return fir
+
+
+def _audit(session: Session, actor: User, fir_id: str, action: str, detail: str | None = None) -> None:
+    session.add(AuditLog(
+        entity_type="fir",
+        entity_id=fir_id,
+        action=action,
+        actor_id=actor.user_id,
+        actor_role=actor.role.value,
+        detail=detail,
+    ))
+
+
+def list_evidence(session: Session, fir_id: str, actor: User) -> list[Evidence]:
+    _get_accessible_fir(session, fir_id, actor)
+    statement = select(Evidence).where(Evidence.fir_id == fir_id).order_by(Evidence.collection_time.desc())
+    return list(session.exec(statement).all())
 
 
 async def register_evidence(
     session: Session,
     fir_id: str,
-    evidence_type: EvidenceType,
     description: str,
     file: UploadFile,
     actor: User,
+    evidence_type: EvidenceType = EvidenceType.OTHER,
 ) -> Evidence:
-    get_fir_or_404(session, fir_id)  # 404s if FIR doesn't exist
-    ext = _validate_upload(file)
+    _get_accessible_fir(session, fir_id, actor, upload=True)
+    original_name = Path(file.filename or "evidence").name
+    extension = Path(original_name).suffix.lower()
+    if extension not in ALLOWED_EXTENSIONS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Only PDF, JPG, JPEG and PNG files are allowed")
 
-    os.makedirs(settings.evidence_storage_dir, exist_ok=True)
-    stored_name = f"{uuid.uuid4()}{ext}"
-    stored_path = os.path.join(settings.evidence_storage_dir, stored_name)
-
-    max_bytes = settings.max_upload_size_mb * 1024 * 1024
+    stored_name = f"{uuid.uuid4().hex}{extension}"
+    storage_dir = EVIDENCE_STORAGE_DIR
+    storage_dir.mkdir(parents=True, exist_ok=True)
+    stored_path = storage_dir / stored_name
+    max_bytes = MAX_UPLOAD_SIZE_MB * 1024 * 1024
     size = 0
-    with open(stored_path, "wb") as out_file:
-        while chunk := await file.read(1024 * 1024):
-            size += len(chunk)
-            if size > max_bytes:
-                out_file.close()
-                os.remove(stored_path)
-                raise HTTPException(
-                    status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    f"File exceeds max size of {settings.max_upload_size_mb} MB",
-                )
-            out_file.write(chunk)
+    digest = hashlib.sha256()
+    first_chunk = b""
 
-    file_hash = hash_file(stored_path)
+    try:
+        with stored_path.open("wb") as output:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                if not first_chunk:
+                    first_chunk = chunk[:16]
+                size += len(chunk)
+                if size > max_bytes:
+                    raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"Maximum file size is {MAX_UPLOAD_SIZE_MB} MB")
+                digest.update(chunk)
+                output.write(chunk)
 
-    evidence = Evidence(
-        fir_id=fir_id,
-        evidence_type=evidence_type,
-        description=description,
-        collected_by=actor.user_id,
-        file_reference=stored_name,
-        file_hash=file_hash,
-    )
-    session.add(evidence)
-    session.commit()
-    session.refresh(evidence)
+        expected_signatures = _ALLOWED_SIGNATURES[extension]
+        if not any(first_chunk.startswith(signature) for signature in expected_signatures):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "The file content does not match its extension")
 
-    tx_result = blockchain_client.submit_transaction(
-        BlockchainTxType.REGISTER_EVIDENCE.value,
-        {"evidence_id": evidence.evidence_id, "fir_id": fir_id, "file_hash": file_hash},
-    )
-    evidence.blockchain_tx_id = tx_result["tx_id"]
-    session.add(evidence)
-    session.commit()
-    session.refresh(evidence)
-
-    cache_blockchain_tx(
-        session,
-        tx_id=tx_result["tx_id"],
-        tx_type=BlockchainTxType.REGISTER_EVIDENCE.value,
-        submitted_by=actor.user_id,
-        fir_id=fir_id,
-        payload_hash=file_hash,
-        status=tx_result.get("status", "committed"),
-    )
-    write_audit_log(
-        session,
-        user=actor,
-        action="REGISTER_EVIDENCE",
-        fir_id=fir_id,
-        tx_id=tx_result["tx_id"],
-        record_hash=file_hash,
-    )
-    return evidence
+        evidence = Evidence(
+            fir_id=fir_id,
+            evidence_type=evidence_type,
+            description=description.strip(),
+            original_filename=original_name,
+            collected_by=actor.user_id,
+            file_reference=stored_name,
+            file_hash=digest.hexdigest(),
+        )
+        session.add(evidence)
+        _audit(session, actor, fir_id, "EVIDENCE_UPLOADED", f"Evidence ID: {evidence.evidence_id}; SHA-256: {evidence.file_hash}")
+        session.commit()
+        session.refresh(evidence)
+        return evidence
+    except Exception:
+        session.rollback()
+        if stored_path.exists():
+            stored_path.unlink()
+        raise
+    finally:
+        await file.close()
 
 
-def verify_evidence_integrity(session: Session, evidence_id: str) -> dict:
+def get_evidence_file(session: Session, fir_id: str, evidence_id: str, actor: User) -> tuple[Evidence, Path]:
+    _get_accessible_fir(session, fir_id, actor)
+    if actor.role == RoleName.AUDIT_REVIEW_OFFICER:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Audit/Review Officers can inspect evidence metadata but cannot download evidence files")
     evidence = session.get(Evidence, evidence_id)
-    if not evidence or not evidence.file_reference:
+    if evidence is None or evidence.fir_id != fir_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Evidence not found")
-
-    stored_path = os.path.join(settings.evidence_storage_dir, evidence.file_reference)
-    if not os.path.exists(stored_path):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Evidence file missing from storage")
-
-    recomputed_hash = hash_file(stored_path)
-    match = recomputed_hash == evidence.file_hash
-
-    evidence.last_verified_at = datetime.now(timezone.utc)
-    evidence.last_verification_result = match
-    session.add(evidence)
+    path = EVIDENCE_STORAGE_DIR / evidence.file_reference
+    if not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Evidence file is missing from server storage")
+    _audit(session, actor, fir_id, "EVIDENCE_DOWNLOADED", f"Evidence ID: {evidence_id}")
     session.commit()
+    return evidence, path
 
+
+def verify_evidence_integrity(session: Session, fir_id: str, evidence_id: str, actor: User) -> dict:
+    _get_accessible_fir(session, fir_id, actor)
+    evidence = session.get(Evidence, evidence_id)
+    if evidence is None or evidence.fir_id != fir_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Evidence not found")
+    path = EVIDENCE_STORAGE_DIR / evidence.file_reference
+    if not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Evidence file is missing from server storage")
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    recomputed_hash = digest.hexdigest()
+    evidence.last_verified_at = datetime.now(timezone.utc)
+    evidence.last_verification_result = recomputed_hash == evidence.file_hash
+    session.add(evidence)
+    _audit(session, actor, fir_id, "EVIDENCE_INTEGRITY_VERIFIED", f"Evidence ID: {evidence_id}; match: {evidence.last_verification_result}")
+    session.commit()
     return {
         "evidence_id": evidence.evidence_id,
         "stored_hash": evidence.file_hash,
         "recomputed_hash": recomputed_hash,
-        "match": match,
+        "match": evidence.last_verification_result,
         "verified_at": evidence.last_verified_at,
     }

@@ -5,6 +5,7 @@ from sqlmodel import Session
 from app.core.database import engine
 from app.core.security import hash_password
 from app.models.enums import RoleName
+from app.models.station import PoliceStation
 from app.models.user import User
 
 CITIZEN = {
@@ -39,7 +40,14 @@ def staff(client):
     _make_staff("front_desk", RoleName.POLICE_OFFICER)
     _make_staff("supervisor", RoleName.SUPERVISORY_OFFICER)
     _make_staff("investigator", RoleName.INVESTIGATING_OFFICER)
+    with Session(engine) as s:
+        station = PoliceStation(name="Civil Lines Police Station", location="Rawalpindi")
+        s.add(station)
+        s.commit()
+        s.refresh(station)
+        station_id = station.station_id
     return {
+        "station": station_id,
         "officer": _headers(client, "front_desk"),
         "supervisor": _headers(client, "supervisor"),
         "investigator": _headers(client, "investigator"),
@@ -91,7 +99,7 @@ def test_client_cannot_choose_a_role(client, staff):
     })
     assert r.status_code == 201
     sid = _pending_id(client, staff["officer"], "sneaky")
-    client.post(f"/verification/citizens/{sid}", json={"approve": True}, headers=staff["officer"])
+    client.post(f"/verification/citizens/{sid}", json={"approve": True, "station_id": staff["station"]}, headers=staff["officer"])
     me = client.get("/users/me", headers=_headers(client, "sneaky")).json()
     assert me["role"] == "citizen"
 
@@ -112,7 +120,7 @@ def test_officer_sees_full_details_in_queue(client, staff):
 
 def test_officer_approves_and_citizen_can_log_in(client, staff):
     uid = _pending_id(client, staff["officer"], "ali.khan")
-    r = client.post(f"/verification/citizens/{uid}", json={"approve": True}, headers=staff["officer"])
+    r = client.post(f"/verification/citizens/{uid}", json={"approve": True, "station_id": staff["station"]}, headers=staff["officer"])
     assert r.status_code == 200
     body = r.json()
     assert body["verification_status"] == "verified" and body["verified_at"] is not None
@@ -153,13 +161,29 @@ def test_rejected_citizen_can_reapply_and_be_approved(client, staff):
     assert _login(client, "fake.person").status_code == 403  # pending again
 
     uid = _pending_id(client, staff["officer"], "fake.person")
-    assert client.post(f"/verification/citizens/{uid}", json={"approve": True}, headers=staff["officer"]).status_code == 200
+    assert client.post(f"/verification/citizens/{uid}", json={"approve": True, "station_id": staff["station"]}, headers=staff["officer"]).status_code == 200
     ok = _login(client, "fake.person")
     assert ok.status_code == 200 and ok.json()["full_name"] == "Corrected Name"
 
 
 def test_unknown_or_staff_id_returns_404(client, staff):
-    assert client.post("/verification/citizens/nope", json={"approve": True}, headers=staff["officer"]).status_code == 404
+    assert client.post("/verification/citizens/nope", json={"approve": True, "station_id": staff["station"]}, headers=staff["officer"]).status_code == 404
     me = client.get("/users/me", headers=staff["officer"]).json()
-    assert client.post(f"/verification/citizens/{me['user_id']}", json={"approve": True},
+    assert client.post(f"/verification/citizens/{me['user_id']}", json={"approve": True, "station_id": staff["station"]},
                        headers=staff["officer"]).status_code == 404
+
+
+def test_approval_requires_a_valid_station(client, staff):
+    body = {**CITIZEN, "full_name": "Station Test", "username": "station.test", "cnic": "99999-9999999-9", "phone": "0301-7654321"}
+    assert client.post("/auth/register", json=body).status_code == 201
+    uid = _pending_id(client, staff["officer"], "station.test")
+    url = f"/verification/citizens/{uid}"
+    assert client.post(url, json={"approve": True}, headers=staff["officer"]).status_code == 422
+    assert client.post(url, json={"approve": True, "station_id": "no-such-station"}, headers=staff["officer"]).status_code == 422
+    r = client.post(url, json={"approve": True, "station_id": staff["station"]}, headers=staff["officer"])
+    assert r.status_code == 200 and r.json()["station_id"] == staff["station"]
+    # The citizen's own profile now shows the assigned station.
+    me = client.get("/users/me", headers=_headers(client, "station.test")).json()
+    assert me["station_id"] == staff["station"]
+    assert me["station_name"] == "Civil Lines Police Station"
+    assert me["cnic"] == "99999-9999999-9"

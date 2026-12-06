@@ -15,17 +15,30 @@ export async function registerCitizen(values: RegisterValues): Promise<string> {
   return data.message as string;
 }
 
-export async function fetchCitizensForVerification(): Promise<PendingCitizen[]> {
+export async function fetchCitizensForVerification(): Promise<
+  PendingCitizen[]
+> {
   const { data } = await api.get<PendingCitizen[]>("/verification/citizens");
   return data;
 }
 
-export async function decideCitizen(userId: string, approve: boolean, reason?: string): Promise<void> {
-  await api.post(`/verification/citizens/${userId}`, { approve, reason });
+export async function decideCitizen(
+  userId: string,
+  approve: boolean,
+  reason?: string,
+  stationId?: string,
+) {
+  const { data } = await api.post(`/verification/citizens/${userId}`, {
+    approve,
+    reason,
+    station_id: stationId,
+  });
+  return data;
 }
 
 // The backend sends a readable string in "detail" for the errors we expect.
 export function errorDetail(err: unknown, fallback: string): string {
-  const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+  const detail = (err as { response?: { data?: { detail?: unknown } } })
+    ?.response?.data?.detail;
   return typeof detail === "string" ? detail : fallback;
 }
