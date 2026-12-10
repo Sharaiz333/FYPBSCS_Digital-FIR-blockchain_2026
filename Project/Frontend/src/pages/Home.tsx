@@ -13,13 +13,13 @@ function PoliceLogo({
 
   return (
     <div className={`flex items-center ${large ? "gap-4" : "gap-3"}`}>
+      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full">
       <img
         src="/images/logo.png"
         alt="Digital FIR Logo"
-        className={`shrink-0 object-contain ${
-          large ? "h-16 w-16" : "h-12 w-12"
-        }`}
+        className="h-full w-full object-cover"
       />
+    </div>
 
       <div className="min-w-0">
         <div
