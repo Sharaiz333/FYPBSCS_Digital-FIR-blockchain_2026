@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 
 function PoliceLogo({
   large = false,
+
   variant = "dark",
 }: {
   large?: boolean;
@@ -16,7 +17,9 @@ function PoliceLogo({
       <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full">
       <img
         src="/images/logo.png"
+  
         alt="Digital FIR Logo"
+  
         className="h-full w-full object-cover"
       />
     </div>
