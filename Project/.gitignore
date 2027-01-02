@@ -82,7 +82,7 @@ coverage/
 # Local uploads
 
 uploads/
-
+storage/
 # Secret and credential files
 
 *.pem

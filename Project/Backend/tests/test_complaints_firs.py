@@ -13,6 +13,7 @@ from app.models.user import User
 
 YEAR = datetime.now(timezone.utc).year
 
+COURT = {"comments": "Investigation reviewed and complete."}
 
 def _make_user(username: str, role: RoleName, **extra) -> str:
     with Session(engine) as s:
@@ -251,21 +252,21 @@ def test_only_the_assigned_io_can_work_the_case(client, world):
 
 def test_review_cycle_and_closure(client, world):
     h, fid = world["h"], world["fir_id"]
-    assert client.post(f"/firs/{fid}/close", headers=h["supervisor"]).status_code == 409   # can't skip review
+    assert client.post(f"/firs/{fid}/forward-to-court", json=COURT, headers=h["supervisor"]).status_code == 409   # can't skip review
 
     r = client.post(f"/firs/{fid}/submit-for-review", headers=h["io2"])
     assert r.status_code == 200 and r.json()["status"] == "pending_review"
 
-    assert client.post(f"/firs/{fid}/close", headers=h["officer"]).status_code == 403      # only supervisory
+    assert client.post(f"/firs/{fid}/forward-to-court", json=COURT, headers=h["officer"]).status_code == 403      # only supervisory
     assert client.post(f"/firs/{fid}/return-to-investigation", json={}, headers=h["supervisor"]).status_code == 422
     r = client.post(f"/firs/{fid}/return-to-investigation",
                     json={"reason": "Witness statement missing"}, headers=h["supervisor"])
     assert r.status_code == 200 and r.json()["status"] == "investigation_in_progress"
 
     client.post(f"/firs/{fid}/submit-for-review", headers=h["io2"])
-    r = client.post(f"/firs/{fid}/close", headers=h["supervisor"])
-    assert r.status_code == 200 and r.json()["status"] == "closed" and r.json()["closed_at"] is not None
-    assert client.post(f"/firs/{fid}/close", headers=h["supervisor"]).status_code == 409   # closed is final
+    r = client.post(f"/firs/{fid}/forward-to-court", json=COURT, headers=h["supervisor"])
+    assert r.status_code == 200 and r.json()["status"] == "forwarded_to_court"
+    assert client.post(f"/firs/{fid}/forward-to-court", json=COURT, headers=h["supervisor"]).status_code == 409   # closed is final
 
 
 def test_fir_visibility_and_personal_data_rules(client, world):
@@ -292,7 +293,7 @@ def test_fir_search_and_filters(client, world):
     h = world["h"]
     assert len(client.get("/firs", params={"search": "000001"}, headers=h["officer"]).json()) == 1
     assert client.get("/firs", params={"search": "999999"}, headers=h["officer"]).json() == []
-    assert len(client.get("/firs", params={"status_filter": "closed"}, headers=h["auditor"]).json()) == 1
+    assert len(client.get("/firs", params={"status_filter": "forwarded_to_court"}, headers=h["auditor"]).json()) == 1
     assert client.get("/firs", params={"status_filter": "registered"}, headers=h["auditor"]).json() == []
     today = datetime.now(timezone.utc).date().isoformat()
     assert len(client.get("/firs", params={"date_from": today, "date_to": today}, headers=h["officer"]).json()) == 1
@@ -308,9 +309,9 @@ def test_audit_trail_records_every_step_in_order(client, world):
     rows = client.get(f"/audit/fir/{fid}", headers=h["auditor"]).json()
     assert [r["action"] for r in rows] == [
         "fir_registered", "io_assigned", "io_reassigned", "investigation_started", "submitted_for_review",
-        "returned_to_investigation", "submitted_for_review", "fir_closed",
+        "returned_to_investigation", "submitted_for_review", "forwarded_to_court",
     ]
-    assert rows[-1]["from_status"] == "pending_review" and rows[-1]["to_status"] == "closed"
+    assert rows[-1]["from_status"] == "pending_review" and rows[-1]["to_status"] == "forwarded_to_court"
     assert rows[-1]["actor_role"] == "supervisory_officer" and rows[-1]["actor_id"] == world["ids"]["supervisor"]
     assert "12345-1234567-1" not in str(rows)                  # no personal data in the audit log
 
@@ -329,7 +330,7 @@ def test_audit_trail_access_control(client, world):
 
 def test_failed_actions_leave_no_audit_entry(client, world):
     before = len(client.get(f"/audit/fir/{world['fir_id']}", headers=world["h"]["admin"]).json())
-    client.post(f"/firs/{world['fir_id']}/close", headers=world["h"]["supervisor"])   # 409: already closed
+    client.post(f"/firs/{world['fir_id']}/forward-to-court", json=COURT, headers=world["h"]["supervisor"])   # 409: already closed
     after = len(client.get(f"/audit/fir/{world['fir_id']}", headers=world["h"]["admin"]).json())
     assert before == after
 
