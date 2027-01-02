@@ -1,14 +1,14 @@
 """Add CANCELLED to the FIR PostgreSQL enum.
 
 Revision ID: 20270102_cancelled
-Revises: 868073186d8f
+Revises: b1cffbe88059
 """
 from typing import Sequence, Union
 
 from alembic import op
 
 revision: str = "20270102_cancelled"
-down_revision: Union[str, None] = "868073186d8f"
+down_revision: Union[str, None] = "b1cffbe88059"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
