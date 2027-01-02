@@ -736,38 +736,113 @@ export default function Home() {
         </div>
       </section>
 
+
       {/* Footer */}
-      <footer className="border-t border-[#e5ebe6] bg-[#fbfcf9]">
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 px-5 py-10 sm:flex-row sm:items-center lg:px-10">
-          <div>
-            <PoliceLogo variant="dark" />
-            <p className="mt-4 max-w-sm text-xs leading-6 text-[#849188]">
-              A digital complaint and FIR management system concept for improved
-              transparency and case traceability.
+      <footer className="relative overflow-hidden border-t border-[#244d40] bg-[#123b32] text-white">
+
+        {/* Decorative background elements */}
+        <div className="pointer-events-none absolute -right-24 -top-32 h-80 w-80 rounded-full border border-white/[0.06]" />
+        <div className="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full border border-white/[0.06]" />
+
+        <div className="relative mx-auto grid max-w-7xl gap-12 px-5 py-14 md:grid-cols-[1.5fr_.7fr] lg:px-10 lg:py-16">
+
+          {/* Branding and Description */}
+          <div className="max-w-lg">
+            <Link
+              to="/"
+              aria-label="Digital FIR homepage"
+              className="inline-flex rounded-xl transition-opacity hover:opacity-85"
+            >
+              <PoliceLogo large variant="light" />
+            </Link>
+
+            <p className="mt-6 max-w-md text-sm leading-7 text-white/65">
+              A digital complaint and FIR management system concept
+              designed to improve transparency, accountability and
+              case traceability.
             </p>
+
+            <div className="mt-7 flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#d0b477]/30 bg-[#d0b477]/10 text-[#d9c18c]">
+                <ShieldIcon />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-white">
+                  Digital Service Initiative
+                </p>
+                <p className="mt-1 text-[10px] text-white/50">
+                  Transparency through technology
+                </p>
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-wrap gap-6 text-xs font-semibold text-[#65766b]">
-            <a href="#home" className="hover:text-[#123b32]">
-              Home
-            </a>
-            <a href="#services" className="hover:text-[#123b32]">
-              Services
-            </a>
-            <a href="#about" className="hover:text-[#123b32]">
-              About
-            </a>
-            <Link to="/login" className="hover:text-[#123b32]">
-              Sign In
-            </Link>
+          {/* Vertical Navigation */}
+          <div className="md:justify-self-end md:min-w-[190px]">
+            <h3 className="mb-6 text-xs font-extrabold uppercase tracking-[.2em] text-[#d5bc83]">
+              Explore Portal
+            </h3>
+
+            <nav className="flex flex-col items-start gap-4 text-sm font-medium text-white/70">
+
+              <a
+                href="#home"
+                className="group flex items-center gap-3 transition hover:translate-x-1 hover:text-[#e4cc96]"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#b99553] opacity-0 transition group-hover:opacity-100" />
+                Home
+              </a>
+
+              <a
+                href="#services"
+                className="group flex items-center gap-3 transition hover:translate-x-1 hover:text-[#e4cc96]"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#b99553] opacity-0 transition group-hover:opacity-100" />
+                Services
+              </a>
+
+              <a
+                href="#process"
+                className="group flex items-center gap-3 transition hover:translate-x-1 hover:text-[#e4cc96]"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#b99553] opacity-0 transition group-hover:opacity-100" />
+                How It Works
+              </a>
+
+              <a
+                href="#about"
+                className="group flex items-center gap-3 transition hover:translate-x-1 hover:text-[#e4cc96]"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#b99553] opacity-0 transition group-hover:opacity-100" />
+                About Us
+              </a>
+
+              <Link
+                to="/login"
+                className="group flex items-center gap-3 transition hover:translate-x-1 hover:text-[#e4cc96]"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#b99553] opacity-0 transition group-hover:opacity-100" />
+                Sign In
+              </Link>
+
+            </nav>
           </div>
         </div>
 
-        <div className="border-t border-[#edf1ed] px-5 py-5 text-center">
-          <p className="text-[10px] leading-5 text-[#89958d]">
-            © {new Date().getFullYear()} Digital FIR Management System. Academic
-            prototype — not an official Pakistan Police website.
-          </p>
+        {/* Bottom Copyright Bar */}
+        <div className="relative border-t border-white/10 bg-[#0b2923]">
+          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-5 py-5 text-center sm:flex-row sm:text-left lg:px-10">
+
+            <p className="text-[10px] leading-5 text-white/50">
+              © {new Date().getFullYear()} Digital FIR Management System.
+              All rights reserved.
+            </p>
+
+            <p className="text-[10px] leading-5 text-[#d5bc83]/75">
+              Academic prototype — not an official Pakistan Police website.
+            </p>
+
+          </div>
         </div>
       </footer>
     </div>

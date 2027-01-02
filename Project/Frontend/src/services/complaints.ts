@@ -102,8 +102,10 @@ export async function startInvestigation(id: string) {
 export async function submitFirForReview(id: string) {
   return (await api.post(`/firs/${id}/submit-for-review`)).data;
 }
-export async function closeFir(id: string) {
-  return (await api.post(`/firs/${id}/close`)).data;
+export async function forwardFirToCourt(
+  id: string, comments: string,
+) {  return ( await api.post(`/firs/${id}/forward-to-court`, {comments: comments.trim(),}))
+    .data;
 }
 export async function returnFirToInvestigation(id: string, reason: string) {
   return (await api.post(`/firs/${id}/return-to-investigation`, { reason }))

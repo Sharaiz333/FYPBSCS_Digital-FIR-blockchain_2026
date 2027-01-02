@@ -29,6 +29,7 @@ class FIRStatus(str, Enum):
     ASSIGNED = "assigned"
     INVESTIGATION_IN_PROGRESS = "investigation_in_progress"
     PENDING_REVIEW = "pending_review"
+    FORWARDED_TO_COURT = "forwarded_to_court"
     CLOSED = "closed"
 
 
@@ -52,6 +53,6 @@ FIR_TRANSITIONS: dict[FIRStatus, set[FIRStatus]] = {
     FIRStatus.REGISTERED: {FIRStatus.ASSIGNED},
     FIRStatus.ASSIGNED: {FIRStatus.ASSIGNED, FIRStatus.INVESTIGATION_IN_PROGRESS},
     FIRStatus.INVESTIGATION_IN_PROGRESS: {FIRStatus.PENDING_REVIEW},
-    FIRStatus.PENDING_REVIEW: {FIRStatus.CLOSED, FIRStatus.INVESTIGATION_IN_PROGRESS},
-    FIRStatus.CLOSED: set(),
+    FIRStatus.PENDING_REVIEW: {FIRStatus.FORWARDED_TO_COURT, FIRStatus.INVESTIGATION_IN_PROGRESS},
+    FIRStatus.FORWARDED_TO_COURT: set(),
 }

@@ -8,7 +8,7 @@ from app.core.deps import require_role
 from app.models.enums import FIRStatus, RoleName
 from app.models.user import User
 from app.schemas.complaint import ReasonBody
-from app.schemas.fir import AssignIORequest, FIRRead, FIRTrackingRead
+from app.schemas.fir import AssignIORequest, FIRRead, FIRTrackingRead, ForwardToCourtRequest
 from app.services import fir_service
 
 router = APIRouter(prefix="/firs", tags=["firs"])
@@ -98,15 +98,6 @@ def submit_for_review(
     return fir_service.build_fir_reads(session, [fir])[0]
 
 
-@router.post("/{fir_id}/close", response_model=FIRRead)
-def close_fir(
-    fir_id: str,
-    session: Session = Depends(get_session),
-    actor: User = Depends(require_role(RoleName.SUPERVISORY_OFFICER)),
-):
-    fir = fir_service.close_fir(session, fir_id, actor)
-    return fir_service.build_fir_reads(session, [fir])[0]
-
 
 @router.post("/{fir_id}/return-to-investigation", response_model=FIRRead)
 def return_to_investigation(
@@ -116,4 +107,19 @@ def return_to_investigation(
     actor: User = Depends(require_role(RoleName.SUPERVISORY_OFFICER)),
 ):
     fir = fir_service.return_to_investigation(session, fir_id, body.reason, actor)
+    return fir_service.build_fir_reads(session, [fir])[0]
+
+@router.post("/{fir_id}/forward-to-court", response_model=FIRRead)
+def forward_to_court(
+    fir_id: str,
+    body: ForwardToCourtRequest,
+    session: Session = Depends(get_session),
+    actor: User = Depends(require_role(RoleName.SUPERVISORY_OFFICER)),
+):
+    fir = fir_service.forward_fir_to_court(
+        session,
+        fir_id,
+        body.comments,
+        actor,
+    )
     return fir_service.build_fir_reads(session, [fir])[0]

@@ -54,3 +54,6 @@ class FIRTrackingRead(BaseModel):
     complaint_reference: str
     current_status: FIRStatus
     events: list[FIRTrackingEvent]
+
+class ForwardToCourtRequest(BaseModel):
+    comments: str = Field(min_length=10, max_length=2000)

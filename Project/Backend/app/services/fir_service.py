@@ -235,3 +235,33 @@ def build_citizen_tracking(
         current_status=fir.status,
         events=events,
     )
+
+def forward_fir_to_court(
+    session: Session,
+    fir_id: str,
+    comments: str,
+    actor: User,
+) -> FIR:
+    fir = _load(session, fir_id)
+
+    review_comments = comments.strip()
+
+    if len(review_comments) < 10:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Supervisory review comments must contain at least 10 characters.",
+        )
+
+    _move(
+        session,
+        fir,
+        FIRStatus.FORWARDED_TO_COURT,
+        actor,
+        "forwarded_to_court",
+        detail=review_comments,
+    )
+
+    commit_or_conflict(session)
+    session.refresh(fir)
+
+    return fir

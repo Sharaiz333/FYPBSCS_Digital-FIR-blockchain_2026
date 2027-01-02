@@ -1,11 +1,12 @@
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import {
   assignIO,
   AuditRecord,
-  closeFir,
   FIRRecord,
+  forwardFirToCourt,
   listAudit,
   listComplaints,
   listFirs,
@@ -64,8 +65,10 @@ const ROLE_META: Record<string, { title: string; tag: string; intro: string }> =
       intro: "Monitor registered users, roles and active police stations.",
     },
   };
+
 const pretty = (value: string) =>
   value.replace(/_/g, " ").replace(/\b\w/g, (m: string) => m.toUpperCase());
+
 const date = (value: string) => new Date(value).toLocaleString();
 
 /* Home-page design tokens (kept local so this page does not depend on global .panel / .eyebrow classes) */
@@ -91,6 +94,7 @@ const CARD_HEAD =
 
 export function DashboardPage() {
   const { auth } = useAuth();
+
   const [complaints, setComplaints] = useState<ComplaintRecord[]>([]);
   const [firs, setFirs] = useState<FIRRecord[]>([]);
   const [users, setUsers] = useState<UserRecord[]>([]);
@@ -103,6 +107,12 @@ export function DashboardPage() {
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [ioSelection, setIoSelection] = useState<Record<string, string>>({});
+  const [reviewFirId, setReviewFirId] = useState<string | null>(null);
+
+  const [reviewComments, setReviewComments] = useState<
+    Record<string, string>
+  >({});
+
   const [newUser, setNewUser] = useState({
     full_name: "",
     username: "",
@@ -110,12 +120,15 @@ export function DashboardPage() {
     password: "",
     role: "police_officer",
   });
+
   const [newStation, setNewStation] = useState({ name: "", location: "" });
 
   const load = useCallback(async () => {
     if (!auth) return;
+
     setLoading(true);
     setError("");
+
     try {
       if (auth.role === "citizen") {
         const [c, f] = await Promise.all([listComplaints(), listFirs()]);
@@ -136,6 +149,7 @@ export function DashboardPage() {
           listFirs(),
           listInvestigators(),
         ]);
+
         setComplaints(c);
         setFirs(f);
         setUsers(u);
@@ -147,6 +161,7 @@ export function DashboardPage() {
     } catch (e) {
       const detail = (e as { response?: { data?: { detail?: string } } })
         ?.response?.data?.detail;
+
       setError(
         detail ||
           "Could not load dashboard data. Confirm the API is running and your account has permission.",
@@ -155,6 +170,7 @@ export function DashboardPage() {
       setLoading(false);
     }
   }, [auth]);
+
   useEffect(() => {
     void load();
   }, [load]);
@@ -162,6 +178,7 @@ export function DashboardPage() {
   const meta = auth
     ? (ROLE_META[auth.role] ?? ROLE_META.citizen)
     : ROLE_META.citizen;
+
   const filteredComplaints = useMemo(
     () =>
       complaints.filter((x) =>
@@ -171,6 +188,7 @@ export function DashboardPage() {
       ),
     [complaints, search],
   );
+
   const filteredFirs = useMemo(
     () =>
       firs.filter((x) =>
@@ -180,34 +198,42 @@ export function DashboardPage() {
       ),
     [firs, search],
   );
+
   if (!auth) return null;
 
   async function runAction(
     key: string,
     action: () => Promise<unknown>,
     success: string,
-  ) {
+  ): Promise<boolean> {
     setBusy(key);
     setError("");
     setNotice("");
+
     try {
       await action();
       setNotice(success);
       await load();
+      return true;
     } catch (e) {
       const detail = (e as { response?: { data?: { detail?: string } } })
         ?.response?.data?.detail;
+
       setError(
         detail ||
           "The action failed. Please check the record status and try again.",
       );
+
+      return false;
     } finally {
       setBusy("");
     }
   }
+
   async function showAudit(id: string) {
     setAuditFor(id);
     setAudit([]);
+
     try {
       setAudit(await listAudit("fir", id));
     } catch {
@@ -216,6 +242,7 @@ export function DashboardPage() {
       );
     }
   }
+
   const statCards =
     auth.role === "admin"
       ? [
@@ -232,7 +259,11 @@ export function DashboardPage() {
             { label: "Visible FIRs", value: firs.length },
             {
               label: "Active cases",
-              value: firs.filter((x) => x.status !== "closed").length,
+              value: firs.filter(
+                (x) =>
+                  x.status !== "closed" &&
+                  x.status !== "forwarded_to_court",
+              ).length,
             },
             {
               label: "Pending review",
@@ -244,7 +275,11 @@ export function DashboardPage() {
             { label: "FIR records", value: firs.length },
             {
               label: "Open / active FIRs",
-              value: firs.filter((x) => x.status !== "closed").length,
+              value: firs.filter(
+                (x) =>
+                  x.status !== "closed" &&
+                  x.status !== "forwarded_to_court",
+              ).length,
             },
           ];
 
@@ -262,16 +297,20 @@ export function DashboardPage() {
       >
         <div className="pointer-events-none absolute -right-14 -top-24 -z-10 h-72 w-72 rounded-full border border-white/10" />
         <div className="pointer-events-none absolute -right-2 -top-12 -z-10 h-52 w-52 rounded-full border border-[#d4bd87]/20" />
+
         <div className="inline-flex items-center gap-2 rounded-full border border-[#d4bd87]/40 bg-white/[0.08] px-4 py-2 text-[10px] font-bold uppercase tracking-[.2em] text-[#e8d6aa] backdrop-blur-md">
           <span className="h-2 w-2 rounded-full bg-[#d7bd83]" />
           {meta.tag}
         </div>
+
         <h1 className="mt-5 text-2xl font-extrabold tracking-tight sm:text-4xl">
           Welcome back, {auth.fullName.split(" ")[0]}.
         </h1>
+
         <p className="mt-3 max-w-2xl text-sm leading-7 text-white/85">
           {meta.intro}
         </p>
+
         <div className="mt-7 flex flex-wrap gap-3">
           {(auth.role === "citizen" || auth.role === "police_officer") && (
             <Link
@@ -284,6 +323,7 @@ export function DashboardPage() {
               ↗
             </Link>
           )}
+
           {(auth.role === "police_officer" ||
             auth.role === "supervisory_officer") && (
             <Link
@@ -293,6 +333,7 @@ export function DashboardPage() {
               Citizen verification queue →
             </Link>
           )}
+
           <button
             onClick={() => void load()}
             className="rounded-xl border border-white/30 bg-white/[0.04] px-4 py-3 text-sm font-bold text-white transition hover:bg-white/10"
@@ -300,6 +341,7 @@ export function DashboardPage() {
             ↻ Refresh data
           </button>
         </div>
+
         <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-transparent via-[#d1b477] to-transparent" />
       </section>
 
@@ -311,6 +353,7 @@ export function DashboardPage() {
           {error}
         </div>
       )}
+
       {notice && (
         <div
           role="status"
@@ -326,9 +369,11 @@ export function DashboardPage() {
             <p className="text-[10px] font-extrabold uppercase tracking-[.18em] text-[#829087]">
               {s.label}
             </p>
+
             <p className="mt-3 text-4xl font-extrabold tabular-nums text-[#15392e]">
               {loading ? "—" : s.value}
             </p>
+
             <div className="mt-4 h-[2px] w-10 rounded-full bg-[#c5a66b]" />
           </div>
         ))}
@@ -347,6 +392,7 @@ export function DashboardPage() {
                   : "Incoming complaints"}
               </h2>
             </div>
+
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -354,6 +400,7 @@ export function DashboardPage() {
               className={`${INPUT} sm:w-64`}
             />
           </div>
+
           {loading ? (
             <p className="p-6 text-sm text-[#77877d]">
               Loading complaint records…
@@ -376,6 +423,7 @@ export function DashboardPage() {
                     )}
                   </tr>
                 </thead>
+
                 <tbody className="divide-y divide-[#edf1ed]">
                   {filteredComplaints.map((c) => (
                     <tr
@@ -385,27 +433,33 @@ export function DashboardPage() {
                       <td className="px-5 py-4 font-extrabold text-[#174737]">
                         {c.reference_number}
                       </td>
+
                       <td className="px-5 py-4">
                         <p className="font-bold text-[#18392e]">
                           {c.crime_category}
                         </p>
+
                         <p className="mt-1 text-xs text-[#7a8980]">
                           {auth.role === "citizen"
                             ? c.incident_location
                             : c.complainant_name}
                         </p>
                       </td>
+
                       <td className="px-5 py-4 text-xs text-[#7a8980]">
                         {date(c.created_at)}
                       </td>
+
                       <td className="px-5 py-4">
                         <span className={BADGE}>{pretty(c.status)}</span>
+
                         {c.fir_number && (
                           <p className="mt-1 text-xs text-[#7a8980]">
                             {c.fir_number}
                           </p>
                         )}
                       </td>
+
                       {auth.role !== "citizen" && (
                         <td className="px-5 py-3">
                           <div className="flex flex-wrap gap-2">
@@ -424,6 +478,7 @@ export function DashboardPage() {
                                 Start review
                               </button>
                             )}
+
                             {c.status === "under_review" && (
                               <>
                                 <button
@@ -439,12 +494,14 @@ export function DashboardPage() {
                                 >
                                   Register FIR
                                 </button>
+
                                 <button
                                   disabled={!!busy}
                                   onClick={() => {
                                     const reason = window.prompt(
                                       "Reason for rejection (required):",
                                     );
+
                                     if (reason?.trim())
                                       void runAction(
                                         c.complaint_id,
@@ -483,6 +540,7 @@ export function DashboardPage() {
           <div className={CARD_HEAD}>
             <div>
               <p className={EYEBROW}>Case tracking</p>
+
               <h2 className={`mt-1 ${HEADING}`}>
                 {auth.role === "investigating_officer"
                   ? "Cases assigned to me"
@@ -491,12 +549,14 @@ export function DashboardPage() {
                     : "FIR records"}
               </h2>
             </div>
+
             {!(auth.role === "citizen" || search) && (
               <span className="text-xs font-semibold text-[#7a8980]">
                 {filteredFirs.length} records
               </span>
             )}
           </div>
+
           {loading ? (
             <p className="p-6 text-sm text-[#77877d]">Loading FIR records…</p>
           ) : filteredFirs.length === 0 ? (
@@ -515,6 +575,7 @@ export function DashboardPage() {
                     <th className="px-5 py-3">Actions</th>
                   </tr>
                 </thead>
+
                 <tbody className="divide-y divide-[#edf1ed]">
                   {filteredFirs.map((f) => (
                     <tr
@@ -523,24 +584,30 @@ export function DashboardPage() {
                     >
                       <td className="px-5 py-4 font-extrabold text-[#174737]">
                         {f.fir_number}
+
                         <p className="mt-1 text-[11px] font-normal text-[#7a8980]">
                           {f.complaint_reference ?? "Complaint"}
                         </p>
                       </td>
+
                       <td className="px-5 py-4">
                         <p className="font-bold text-[#18392e]">
                           {f.crime_category}
                         </p>
+
                         <p className="mt-1 text-xs text-[#7a8980]">
                           {f.incident_location}
                         </p>
                       </td>
+
                       <td className="px-5 py-4 text-xs text-[#5f7167]">
                         {f.assigned_io_name || "Not assigned"}
                       </td>
+
                       <td className="px-5 py-4">
                         <span className={BADGE}>{pretty(f.status)}</span>
                       </td>
+
                       <td className="px-5 py-3">
                         <div className="flex flex-wrap gap-2">
                           {auth.role === "citizen" && (
@@ -551,6 +618,7 @@ export function DashboardPage() {
                               Track FIR
                             </Link>
                           )}
+
                           {auth.role === "investigating_officer" &&
                             f.status === "investigation_in_progress" && (
                               <Link
@@ -560,6 +628,7 @@ export function DashboardPage() {
                                 Evidence & Activity
                               </Link>
                             )}
+
                           {auth.role === "supervisory_officer" &&
                             f.status === "registered" && (
                               <>
@@ -575,12 +644,14 @@ export function DashboardPage() {
                                   className="max-w-40 rounded-xl border border-[#dfe7e1] bg-[#fbfcf9] px-2 py-2 text-xs text-[#18352c] outline-none focus:border-[#c5a66b]"
                                 >
                                   <option value="">Select IO</option>
+
                                   {users.map((u) => (
                                     <option key={u.user_id} value={u.user_id}>
                                       {u.full_name}
                                     </option>
                                   ))}
                                 </select>
+
                                 <button
                                   disabled={!ioSelection[f.fir_id] || !!busy}
                                   onClick={() =>
@@ -600,6 +671,7 @@ export function DashboardPage() {
                                 </button>
                               </>
                             )}
+
                           {auth.role === "investigating_officer" &&
                             f.status === "assigned" && (
                               <button
@@ -616,6 +688,7 @@ export function DashboardPage() {
                                 Start
                               </button>
                             )}
+
                           {auth.role === "investigating_officer" &&
                             f.status === "investigation_in_progress" && (
                               <button
@@ -632,46 +705,26 @@ export function DashboardPage() {
                                 Submit for review
                               </button>
                             )}
-                          {auth.role === "supervisory_officer" &&
-                            f.status === "pending_review" && (
-                              <button
-                                disabled={!!busy}
-                                onClick={() =>
-                                  void runAction(
-                                    f.fir_id,
-                                    () => closeFir(f.fir_id),
-                                    "FIR closed.",
-                                  )
-                                }
-                                className={BTN_PRIMARY}
-                              >
-                                Close FIR
-                              </button>
-                            )}
+
                           {auth.role === "supervisory_officer" &&
                             f.status === "pending_review" && (
                               <button
                                 disabled={!!busy}
                                 onClick={() => {
-                                  const reason = window.prompt(
-                                    "Reason for returning this FIR to investigation:",
+                                  setReviewFirId(
+                                    reviewFirId === f.fir_id ? null : f.fir_id,
                                   );
-                                  if (reason?.trim())
-                                    void runAction(
-                                      f.fir_id,
-                                      () =>
-                                        returnFirToInvestigation(
-                                          f.fir_id,
-                                          reason.trim(),
-                                        ),
-                                      "FIR returned to investigation.",
-                                    );
+                                  setError("");
+                                  setNotice("");
                                 }}
-                                className={BTN_OUTLINE}
+                                className={BTN_PRIMARY}
                               >
-                                Return to IO
+                                {reviewFirId === f.fir_id
+                                  ? "Close Review"
+                                  : "Review & Forward to Court"}
                               </button>
                             )}
+
                           {auth.role === "audit_review_officer" && (
                             <button
                               onClick={() => void showAudit(f.fir_id)}
@@ -681,6 +734,174 @@ export function DashboardPage() {
                             </button>
                           )}
                         </div>
+
+                        {auth.role === "supervisory_officer" &&
+                          f.status === "pending_review" &&
+                          reviewFirId === f.fir_id && (
+                            <div className="mt-4 w-full min-w-[280px] max-w-xl rounded-2xl border border-[#dce7dd] bg-[#f7faf6] p-5">
+                              <div className="border-b border-[#e3ebe3] pb-3">
+                                <p className={EYEBROW}>
+                                  Supervisory assessment
+                                </p>
+
+                                <h3 className="mt-1 text-base font-extrabold text-[#18392e]">
+                                  Review FIR: {f.fir_number}
+                                </h3>
+
+                                <p className="mt-1 text-xs text-[#718177]">
+                                  Review the investigation before forwarding
+                                  the case.
+                                </p>
+                              </div>
+
+                              <div className="mt-4 space-y-2 text-sm">
+                                <p>
+                                  <strong>Crime category:</strong>{" "}
+                                  {f.crime_category}
+                                </p>
+
+                                <p>
+                                  <strong>Incident location:</strong>{" "}
+                                  {f.incident_location}
+                                </p>
+
+                                <p>
+                                  <strong>Incident date:</strong>{" "}
+                                  {date(f.incident_date)}
+                                </p>
+
+                                <p>
+                                  <strong>Investigating officer:</strong>{" "}
+                                  {f.assigned_io_name || "Not assigned"}
+                                </p>
+
+                                <p>
+                                  <strong>FIR status:</strong>{" "}
+                                  <span className={BADGE}>
+                                    Pending Review
+                                  </span>
+                                </p>
+                              </div>
+
+                              <div className="mt-5">
+                                <label
+                                  htmlFor={`review-comments-${f.fir_id}`}
+                                  className="mb-2 block text-sm font-extrabold text-[#18392e]"
+                                >
+                                  Supervisory Review Comments
+                                  <span className="ml-1 text-red-600">*</span>
+                                </label>
+
+                                <textarea
+                                  id={`review-comments-${f.fir_id}`}
+                                  value={reviewComments[f.fir_id] ?? ""}
+                                  onChange={(e) =>
+                                    setReviewComments((previous) => ({
+                                      ...previous,
+                                      [f.fir_id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="Enter your assessment of the investigation, evidence and supporting documentation..."
+                                  rows={5}
+                                  maxLength={2000}
+                                  required
+                                  className={INPUT}
+                                />
+
+                                <div className="mt-1 flex justify-between text-xs text-[#7a8980]">
+                                  <span>
+                                    Minimum 10 non-space characters required.
+                                  </span>
+
+                                  <span>
+                                    {(reviewComments[f.fir_id] ?? "").length}
+                                    /2000
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="mt-5 flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  disabled={
+                                    !!busy ||
+                                    (reviewComments[f.fir_id] ?? "").trim()
+                                      .length < 10
+                                  }
+                                  onClick={async () => {
+                                    const comments = (
+                                      reviewComments[f.fir_id] ?? ""
+                                    ).trim();
+
+                                    if (comments.length < 10) {
+                                      setError(
+                                        "Please enter at least 10 characters of supervisory review comments.",
+                                      );
+                                      return;
+                                    }
+
+                                    const success = await runAction(
+                                      f.fir_id,
+                                      () =>
+                                        forwardFirToCourt(
+                                          f.fir_id,
+                                          comments,
+                                        ),
+                                      "Case successfully forwarded to court. Supervisory review comments have been recorded.",
+                                    );
+
+                                    if (success) {
+                                      setReviewFirId(null);
+
+                                      setReviewComments((previous) => {
+                                        const updated = { ...previous };
+                                        delete updated[f.fir_id];
+                                        return updated;
+                                      });
+                                    }
+                                  }}
+                                  className={BTN_PRIMARY}
+                                >
+                                  Forward Case to Court →
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={!!busy}
+                                  onClick={() => {
+                                    const reason = window.prompt(
+                                      "Reason for returning this FIR to the Investigating Officer:",
+                                    );
+
+                                    if (reason?.trim()) {
+                                      void runAction(
+                                        f.fir_id,
+                                        () =>
+                                          returnFirToInvestigation(
+                                            f.fir_id,
+                                            reason.trim(),
+                                          ),
+                                        "FIR returned to investigation.",
+                                      ).then((success) => {
+                                        if (success) {
+                                          setReviewFirId(null);
+
+                                          setReviewComments((previous) => {
+                                            const updated = { ...previous };
+                                            delete updated[f.fir_id];
+                                            return updated;
+                                          });
+                                        }
+                                      });
+                                    }
+                                  }}
+                                  className={BTN_OUTLINE}
+                                >
+                                  Return to IO
+                                </button>
+                              </div>
+                            </div>
+                          )}
                       </td>
                     </tr>
                   ))}
@@ -688,6 +909,7 @@ export function DashboardPage() {
               </table>
             </div>
           )}
+
           {auditFor && auth.role === "audit_review_officer" && (
             <div className="border-t border-[#edf1ed] bg-[#f7faf6] p-5 sm:px-6">
               <div className="flex items-center justify-between">
@@ -695,6 +917,7 @@ export function DashboardPage() {
                   Audit trail —{" "}
                   {firs.find((f) => f.fir_id === auditFor)?.fir_number}
                 </h3>
+
                 <button
                   onClick={() => {
                     setAuditFor("");
@@ -705,6 +928,7 @@ export function DashboardPage() {
                   Close
                 </button>
               </div>
+
               {audit.length ? (
                 <ol className="mt-4 space-y-3">
                   {audit.map((a) => (
@@ -715,10 +939,12 @@ export function DashboardPage() {
                       <p className="text-sm font-bold text-[#18392e]">
                         {pretty(a.action)}
                       </p>
+
                       <p className="mt-1 text-xs text-[#7a8980]">
                         {date(a.created_at)} · {pretty(a.actor_role)}
                         {a.to_status ? ` · ${pretty(a.to_status)}` : ""}
                       </p>
+
                       {a.detail && (
                         <p className="mt-1 text-xs text-[#5f7167]">
                           {a.detail}
@@ -743,6 +969,7 @@ export function DashboardPage() {
             className={`${PANEL} space-y-3 p-6`}
             onSubmit={async (e) => {
               e.preventDefault();
+
               await runAction(
                 "create-user",
                 () =>
@@ -752,6 +979,7 @@ export function DashboardPage() {
                   }),
                 "Staff account created.",
               );
+
               setNewUser({
                 full_name: "",
                 username: "",
@@ -766,6 +994,7 @@ export function DashboardPage() {
               <h2 className={`mt-1 ${HEADING}`}>Create staff account</h2>
               <div className="mt-3 h-[2px] w-10 rounded-full bg-[#c5a66b]" />
             </div>
+
             <input
               required
               minLength={2}
@@ -776,6 +1005,7 @@ export function DashboardPage() {
               placeholder="Full name"
               className={INPUT}
             />
+
             <input
               required
               minLength={3}
@@ -786,6 +1016,7 @@ export function DashboardPage() {
               placeholder="Username"
               className={INPUT}
             />
+
             <input
               type="email"
               value={newUser.email}
@@ -795,6 +1026,7 @@ export function DashboardPage() {
               placeholder="Email (optional)"
               className={INPUT}
             />
+
             <input
               required
               minLength={8}
@@ -806,6 +1038,7 @@ export function DashboardPage() {
               placeholder="Temporary password (8+ characters)"
               className={INPUT}
             />
+
             <select
               value={newUser.role}
               onChange={(e) =>
@@ -823,6 +1056,7 @@ export function DashboardPage() {
               </option>
               <option value="admin">Administrator</option>
             </select>
+
             <button
               disabled={!!busy}
               className={`${BTN_PRIMARY} px-5 py-3 text-sm`}
@@ -830,10 +1064,12 @@ export function DashboardPage() {
               Create account
             </button>
           </form>
+
           <form
             className={`${PANEL} space-y-3 p-6`}
             onSubmit={async (e) => {
               e.preventDefault();
+
               await runAction(
                 "create-station",
                 () =>
@@ -843,6 +1079,7 @@ export function DashboardPage() {
                   }),
                 "Police station created.",
               );
+
               setNewStation({ name: "", location: "" });
             }}
           >
@@ -851,6 +1088,7 @@ export function DashboardPage() {
               <h2 className={`mt-1 ${HEADING}`}>Add police station</h2>
               <div className="mt-3 h-[2px] w-10 rounded-full bg-[#c5a66b]" />
             </div>
+
             <input
               required
               minLength={2}
@@ -861,6 +1099,7 @@ export function DashboardPage() {
               placeholder="Station name"
               className={INPUT}
             />
+
             <input
               value={newStation.location}
               onChange={(e) =>
@@ -869,6 +1108,7 @@ export function DashboardPage() {
               placeholder="City / location (optional)"
               className={INPUT}
             />
+
             <button
               disabled={!!busy}
               className={`${BTN_PRIMARY} px-5 py-3 text-sm`}
@@ -886,6 +1126,7 @@ export function DashboardPage() {
               <p className={EYEBROW}>Access control</p>
               <h2 className={`mt-1 ${HEADING}`}>Registered users</h2>
             </div>
+
             <div className="max-h-[480px] overflow-auto">
               <table className="w-full text-left text-sm">
                 <thead className={`sticky top-0 ${THEAD}`}>
@@ -895,6 +1136,7 @@ export function DashboardPage() {
                     <th className="px-4 py-3">Status / action</th>
                   </tr>
                 </thead>
+
                 <tbody className="divide-y divide-[#edf1ed]">
                   {users.map((u) => (
                     <tr
@@ -905,11 +1147,14 @@ export function DashboardPage() {
                         <p className="font-bold text-[#18392e]">
                           {u.full_name}
                         </p>
+
                         <p className="text-xs text-[#7a8980]">@{u.username}</p>
                       </td>
+
                       <td className="px-4 py-3 text-xs text-[#5f7167]">
                         {pretty(u.role)}
                       </td>
+
                       <td className="px-4 py-3">
                         <span
                           className={
@@ -920,6 +1165,7 @@ export function DashboardPage() {
                         >
                           {u.is_active ? "Active" : "Inactive"}
                         </span>
+
                         <button
                           disabled={!!busy || u.user_id === auth.userId}
                           onClick={() =>
@@ -945,11 +1191,13 @@ export function DashboardPage() {
               </table>
             </div>
           </div>
+
           <div className={`${PANEL} overflow-hidden`}>
             <div className="border-b border-[#edf1ed] p-5 sm:px-6">
               <p className={EYEBROW}>Station directory</p>
               <h2 className={`mt-1 ${HEADING}`}>Active police stations</h2>
             </div>
+
             <div className="divide-y divide-[#edf1ed]">
               {stations.map((s) => (
                 <div
@@ -958,21 +1206,25 @@ export function DashboardPage() {
                 >
                   <div>
                     <p className="text-sm font-bold text-[#18392e]">{s.name}</p>
+
                     <p className="text-xs text-[#7a8980]">
                       {s.location || "Location not specified"}
                     </p>
                   </div>
+
                   <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
                     Active
                   </span>
                 </div>
               ))}
+
               {!stations.length && (
                 <p className="p-5 text-sm text-[#77877d]">
                   No active stations found.
                 </p>
               )}
             </div>
+
             <p className="border-t border-[#edf1ed] p-4 text-xs leading-5 text-[#7a8980] sm:px-6">
               Use the forms above to create staff accounts and stations. Account
               activation can be controlled from the user list; the signed-in
@@ -986,6 +1238,7 @@ export function DashboardPage() {
         <p className="text-xs font-bold uppercase tracking-[0.13em] text-[#806a3f]">
           Prototype and integrity notice
         </p>
+
         <p className="mt-2 text-xs leading-5 text-[#81775f]">
           This academic prototype stores case records in the configured database
           and records application audit events. A live Hyperledger Fabric

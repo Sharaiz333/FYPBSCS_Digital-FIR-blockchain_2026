@@ -15,5 +15,3 @@ services:
 
 volumes:
   postgres_data:
-    external: true
-    name: ee18e78af6d4114c22f8b7962867eaa8fc3e2c0995f47016849c0ffa370884fd
