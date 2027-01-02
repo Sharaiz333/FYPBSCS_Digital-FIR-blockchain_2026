@@ -7,6 +7,7 @@ import {
   AuditRecord,
   FIRRecord,
   forwardFirToCourt,
+  cancelFir,
   listAudit,
   listComplaints,
   listFirs,
@@ -19,6 +20,7 @@ import {
   startInvestigation,
   submitFirForReview,
   returnFirToInvestigation,
+  getComplaintDetails,
   ComplaintRecord,
   StationRecord,
   UserRecord,
@@ -26,52 +28,46 @@ import {
   updateAdminUser,
   createPoliceStation,
 } from "../services/complaints";
+import SupervisoryFIREvidenceReview from "../components/SupervisoryFIREvidenceReview";
 
-const ROLE_META: Record<string, { title: string; tag: string; intro: string }> =
-  {
-    citizen: {
-      title: "Citizen Services",
-      tag: "PUBLIC PORTAL",
-      intro:
-        "Submit complaints and follow the progress of your reported incidents.",
-    },
-    police_officer: {
-      title: "Station Operations",
-      tag: "STATION DESK",
-      intro:
-        "Review incoming complaints, register FIRs and verify citizen registrations.",
-    },
-    investigating_officer: {
-      title: "Investigation Workspace",
-      tag: "CASE MANAGEMENT",
-      intro:
-        "Work on FIRs assigned to you and submit completed investigations for review.",
-    },
-    supervisory_officer: {
-      title: "Supervisory Command",
-      tag: "SUPERVISION",
-      intro:
-        "Review complaints, assign investigating officers and oversee FIR progress.",
-    },
-    audit_review_officer: {
-      title: "Audit & Integrity",
-      tag: "AUDIT ACCESS",
-      intro:
-        "Inspect FIR records and their append-only application audit history.",
-    },
-    admin: {
-      title: "System Administration",
-      tag: "ADMINISTRATION",
-      intro: "Monitor registered users, roles and active police stations.",
-    },
-  };
+const ROLE_META: Record<string, { title: string; tag: string; intro: string }> = {
+  citizen: {
+    title: "Citizen Services",
+    tag: "PUBLIC PORTAL",
+    intro: "Submit complaints and follow the progress of your reported incidents.",
+  },
+  police_officer: {
+    title: "Station Operations",
+    tag: "STATION DESK",
+    intro: "Review incoming complaints, register FIRs and verify citizen registrations.",
+  },
+  investigating_officer: {
+    title: "Investigation Workspace",
+    tag: "CASE MANAGEMENT",
+    intro: "Work on FIRs assigned to you and submit completed investigations for review.",
+  },
+  supervisory_officer: {
+    title: "Supervisory Command",
+    tag: "SUPERVISION",
+    intro: "Review complaints, assign investigating officers and oversee FIR progress.",
+  },
+  audit_review_officer: {
+    title: "Audit & Integrity",
+    tag: "AUDIT ACCESS",
+    intro: "Inspect FIR records and their append-only application audit history.",
+  },
+  admin: {
+    title: "System Administration",
+    tag: "ADMINISTRATION",
+    intro: "Monitor registered users, roles and active police stations.",
+  },
+};
 
 const pretty = (value: string) =>
   value.replace(/_/g, " ").replace(/\b\w/g, (m: string) => m.toUpperCase());
 
 const date = (value: string) => new Date(value).toLocaleString();
 
-/* Home-page design tokens (kept local so this page does not depend on global .panel / .eyebrow classes) */
 const PANEL =
   "rounded-[22px] border border-[#e5ebe6] bg-[#fffefa] shadow-[0_8px_30px_rgba(20,50,35,.04)]";
 const EYEBROW =
@@ -106,12 +102,13 @@ export function DashboardPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
+  const [selectedComplaint, setSelectedComplaint] =
+    useState<ComplaintRecord | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState("");
   const [ioSelection, setIoSelection] = useState<Record<string, string>>({});
   const [reviewFirId, setReviewFirId] = useState<string | null>(null);
-
-  const [reviewComments, setReviewComments] = useState<
-    Record<string, string>
-  >({});
+  const [reviewComments, setReviewComments] = useState<Record<string, string>>({});
 
   const [newUser, setNewUser] = useState({
     full_name: "",
@@ -121,7 +118,10 @@ export function DashboardPage() {
     role: "police_officer",
   });
 
-  const [newStation, setNewStation] = useState({ name: "", location: "" });
+  const [newStation, setNewStation] = useState({
+    name: "",
+    location: "",
+  });
 
   const load = useCallback(async () => {
     if (!auth) return;
@@ -130,11 +130,7 @@ export function DashboardPage() {
     setError("");
 
     try {
-      if (auth.role === "citizen") {
-        const [c, f] = await Promise.all([listComplaints(), listFirs()]);
-        setComplaints(c);
-        setFirs(f);
-      } else if (auth.role === "police_officer") {
+      if (auth.role === "citizen" || auth.role === "police_officer") {
         const [c, f] = await Promise.all([listComplaints(), listFirs()]);
         setComplaints(c);
         setFirs(f);
@@ -159,12 +155,13 @@ export function DashboardPage() {
         setStations(s);
       }
     } catch (e) {
-      const detail = (e as { response?: { data?: { detail?: string } } })
-        ?.response?.data?.detail;
+      const detail = (e as {
+        response?: { data?: { detail?: string } };
+      })?.response?.data?.detail;
 
       setError(
         detail ||
-          "Could not load dashboard data. Confirm the API is running and your account has permission.",
+          "Could not load dashboard data. Confirm the API is running and your account has permission."
       );
     } finally {
       setLoading(false);
@@ -176,7 +173,7 @@ export function DashboardPage() {
   }, [load]);
 
   const meta = auth
-    ? (ROLE_META[auth.role] ?? ROLE_META.citizen)
+    ? ROLE_META[auth.role] ?? ROLE_META.citizen
     : ROLE_META.citizen;
 
   const filteredComplaints = useMemo(
@@ -184,9 +181,9 @@ export function DashboardPage() {
       complaints.filter((x) =>
         `${x.reference_number} ${x.crime_category} ${x.complainant_name} ${x.status}`
           .toLowerCase()
-          .includes(search.toLowerCase()),
+          .includes(search.toLowerCase())
       ),
-    [complaints, search],
+    [complaints, search]
   );
 
   const filteredFirs = useMemo(
@@ -194,9 +191,9 @@ export function DashboardPage() {
       firs.filter((x) =>
         `${x.fir_number} ${x.crime_category} ${x.status} ${x.assigned_io_name ?? ""}`
           .toLowerCase()
-          .includes(search.toLowerCase()),
+          .includes(search.toLowerCase())
       ),
-    [firs, search],
+    [firs, search]
   );
 
   if (!auth) return null;
@@ -204,7 +201,7 @@ export function DashboardPage() {
   async function runAction(
     key: string,
     action: () => Promise<unknown>,
-    success: string,
+    success: string
   ): Promise<boolean> {
     setBusy(key);
     setError("");
@@ -216,12 +213,13 @@ export function DashboardPage() {
       await load();
       return true;
     } catch (e) {
-      const detail = (e as { response?: { data?: { detail?: string } } })
-        ?.response?.data?.detail;
+      const detail = (e as {
+        response?: { data?: { detail?: string } };
+      })?.response?.data?.detail;
 
       setError(
         detail ||
-          "The action failed. Please check the record status and try again.",
+          "The action failed. Please check the record status and try again."
       );
 
       return false;
@@ -238,8 +236,27 @@ export function DashboardPage() {
       setAudit(await listAudit("fir", id));
     } catch {
       setError(
-        "Audit history is unavailable for this FIR or your role cannot access it.",
+        "Audit history is unavailable for this FIR or your role cannot access it."
       );
+    }
+  }
+
+  async function openComplaintDetails(id: string) {
+    setSelectedComplaint(null);
+    setDetailsError("");
+    setDetailsLoading(true);
+
+    try {
+      const details = await getComplaintDetails(id);
+      setSelectedComplaint(details);
+    } catch (e) {
+      const detail = (
+        e as { response?: { data?: { detail?: string } } }
+      )?.response?.data?.detail;
+
+      setDetailsError(detail || "Unable to load complaint details.");
+    } finally {
+      setDetailsLoading(false);
     }
   }
 
@@ -262,7 +279,8 @@ export function DashboardPage() {
               value: firs.filter(
                 (x) =>
                   x.status !== "closed" &&
-                  x.status !== "forwarded_to_court",
+                  x.status !== "forwarded_to_court" &&
+                  x.status !== "cancelled"
               ).length,
             },
             {
@@ -278,14 +296,15 @@ export function DashboardPage() {
               value: firs.filter(
                 (x) =>
                   x.status !== "closed" &&
-                  x.status !== "forwarded_to_court",
+                  x.status !== "forwarded_to_court" &&
+                  x.status !== "cancelled"
               ).length,
             },
           ];
 
   return (
     <div className="space-y-6">
-      {/* Hero banner — same cover image, overlay and gold line as the home page */}
+      {/* Hero banner */}
       <section
         className="relative isolate overflow-hidden rounded-[26px] px-6 py-9 text-white shadow-[0_22px_55px_rgba(15,55,42,.16)] sm:px-10 sm:py-11"
         style={{
@@ -345,6 +364,7 @@ export function DashboardPage() {
         <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-transparent via-[#d1b477] to-transparent" />
       </section>
 
+      {/* Error and success messages */}
       {error && (
         <div
           role="alert"
@@ -363,6 +383,7 @@ export function DashboardPage() {
         </div>
       )}
 
+      {/* Statistics */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {statCards.map((s) => (
           <div key={s.label} className={`${PANEL} p-6`}>
@@ -379,6 +400,7 @@ export function DashboardPage() {
         ))}
       </section>
 
+      {/* Complaint management */}
       {(auth.role === "citizen" ||
         auth.role === "police_officer" ||
         auth.role === "supervisory_officer") && (
@@ -438,7 +460,6 @@ export function DashboardPage() {
                         <p className="font-bold text-[#18392e]">
                           {c.crime_category}
                         </p>
-
                         <p className="mt-1 text-xs text-[#7a8980]">
                           {auth.role === "citizen"
                             ? c.incident_location
@@ -452,7 +473,6 @@ export function DashboardPage() {
 
                       <td className="px-5 py-4">
                         <span className={BADGE}>{pretty(c.status)}</span>
-
                         {c.fir_number && (
                           <p className="mt-1 text-xs text-[#7a8980]">
                             {c.fir_number}
@@ -463,6 +483,17 @@ export function DashboardPage() {
                       {auth.role !== "citizen" && (
                         <td className="px-5 py-3">
                           <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={!!busy || detailsLoading}
+                              onClick={() =>
+                                void openComplaintDetails(c.complaint_id)
+                              }
+                              className={BTN_OUTLINE}
+                            >
+                              View details
+                            </button>
+
                             {c.status === "submitted" && (
                               <button
                                 disabled={!!busy}
@@ -470,7 +501,7 @@ export function DashboardPage() {
                                   void runAction(
                                     c.complaint_id,
                                     () => startComplaintReview(c.complaint_id),
-                                    "Complaint moved to under review.",
+                                    "Complaint moved to under review."
                                   )
                                 }
                                 className={BTN_OUTLINE}
@@ -487,7 +518,7 @@ export function DashboardPage() {
                                     void runAction(
                                       c.complaint_id,
                                       () => registerComplaint(c.complaint_id),
-                                      "FIR successfully registered from complaint.",
+                                      "FIR successfully registered from complaint."
                                     )
                                   }
                                   className={BTN_PRIMARY}
@@ -499,19 +530,20 @@ export function DashboardPage() {
                                   disabled={!!busy}
                                   onClick={() => {
                                     const reason = window.prompt(
-                                      "Reason for rejection (required):",
+                                      "Reason for rejection (required):"
                                     );
 
-                                    if (reason?.trim())
+                                    if (reason?.trim()) {
                                       void runAction(
                                         c.complaint_id,
                                         () =>
                                           rejectComplaint(
                                             c.complaint_id,
-                                            reason.trim(),
+                                            reason.trim()
                                           ),
-                                        "Complaint rejected.",
+                                        "Complaint rejected."
                                       );
+                                    }
                                   }}
                                   className={BTN_DANGER}
                                 >
@@ -531,6 +563,7 @@ export function DashboardPage() {
         </section>
       )}
 
+      {/* FIR management */}
       {(auth.role === "citizen" ||
         auth.role === "police_officer" ||
         auth.role === "investigating_officer" ||
@@ -540,7 +573,6 @@ export function DashboardPage() {
           <div className={CARD_HEAD}>
             <div>
               <p className={EYEBROW}>Case tracking</p>
-
               <h2 className={`mt-1 ${HEADING}`}>
                 {auth.role === "investigating_officer"
                   ? "Cases assigned to me"
@@ -558,7 +590,9 @@ export function DashboardPage() {
           </div>
 
           {loading ? (
-            <p className="p-6 text-sm text-[#77877d]">Loading FIR records…</p>
+            <p className="p-6 text-sm text-[#77877d]">
+              Loading FIR records…
+            </p>
           ) : filteredFirs.length === 0 ? (
             <p className="p-6 text-sm text-[#77877d]">
               No FIR records are currently available to this account.
@@ -584,7 +618,6 @@ export function DashboardPage() {
                     >
                       <td className="px-5 py-4 font-extrabold text-[#174737]">
                         {f.fir_number}
-
                         <p className="mt-1 text-[11px] font-normal text-[#7a8980]">
                           {f.complaint_reference ?? "Complaint"}
                         </p>
@@ -594,7 +627,6 @@ export function DashboardPage() {
                         <p className="font-bold text-[#18392e]">
                           {f.crime_category}
                         </p>
-
                         <p className="mt-1 text-xs text-[#7a8980]">
                           {f.incident_location}
                         </p>
@@ -629,6 +661,7 @@ export function DashboardPage() {
                               </Link>
                             )}
 
+                          {/* Assign investigating officer */}
                           {auth.role === "supervisory_officer" &&
                             f.status === "registered" && (
                               <>
@@ -644,7 +677,6 @@ export function DashboardPage() {
                                   className="max-w-40 rounded-xl border border-[#dfe7e1] bg-[#fbfcf9] px-2 py-2 text-xs text-[#18352c] outline-none focus:border-[#c5a66b]"
                                 >
                                   <option value="">Select IO</option>
-
                                   {users.map((u) => (
                                     <option key={u.user_id} value={u.user_id}>
                                       {u.full_name}
@@ -660,9 +692,9 @@ export function DashboardPage() {
                                       () =>
                                         assignIO(
                                           f.fir_id,
-                                          ioSelection[f.fir_id],
+                                          ioSelection[f.fir_id]
                                         ),
-                                      "Investigating officer assigned.",
+                                      "Investigating officer assigned."
                                     )
                                   }
                                   className={BTN_PRIMARY}
@@ -672,6 +704,7 @@ export function DashboardPage() {
                               </>
                             )}
 
+                          {/* Start investigation */}
                           {auth.role === "investigating_officer" &&
                             f.status === "assigned" && (
                               <button
@@ -680,7 +713,7 @@ export function DashboardPage() {
                                   void runAction(
                                     f.fir_id,
                                     () => startInvestigation(f.fir_id),
-                                    "Investigation started.",
+                                    "Investigation started."
                                   )
                                 }
                                 className={BTN_PRIMARY}
@@ -689,6 +722,7 @@ export function DashboardPage() {
                               </button>
                             )}
 
+                          {/* Submit investigation for review */}
                           {auth.role === "investigating_officer" &&
                             f.status === "investigation_in_progress" && (
                               <button
@@ -697,7 +731,7 @@ export function DashboardPage() {
                                   void runAction(
                                     f.fir_id,
                                     () => submitFirForReview(f.fir_id),
-                                    "FIR submitted for supervisory review.",
+                                    "FIR submitted for supervisory review."
                                   )
                                 }
                                 className={BTN_PRIMARY}
@@ -706,13 +740,14 @@ export function DashboardPage() {
                               </button>
                             )}
 
+                          {/* Open supervisory review */}
                           {auth.role === "supervisory_officer" &&
                             f.status === "pending_review" && (
                               <button
                                 disabled={!!busy}
                                 onClick={() => {
                                   setReviewFirId(
-                                    reviewFirId === f.fir_id ? null : f.fir_id,
+                                    reviewFirId === f.fir_id ? null : f.fir_id
                                   );
                                   setError("");
                                   setNotice("");
@@ -725,6 +760,52 @@ export function DashboardPage() {
                               </button>
                             )}
 
+                          {/* Controlled FIR cancellation */}
+                          {auth.role === "supervisory_officer" &&
+                            ![
+                              "forwarded_to_court",
+                              "cancelled",
+                              "closed",
+                            ].includes(f.status) && (
+                              <button
+                                type="button"
+                                disabled={!!busy}
+                                onClick={() => {
+                                  const reason = window.prompt(
+                                    `Enter the reason for cancelling ${f.fir_number} (minimum 10 characters):`
+                                  );
+
+                                  if (reason === null) return;
+
+                                  if (reason.trim().length < 10) {
+                                    setError(
+                                      "Cancellation reason must contain at least 10 non-space characters."
+                                    );
+                                    return;
+                                  }
+
+                                  void runAction(
+                                    f.fir_id,
+                                    () => cancelFir(f.fir_id, reason.trim()),
+                                    "FIR cancelled. The FIR, evidence and audit history have been retained."
+                                  ).then((success) => {
+                                    if (success && reviewFirId === f.fir_id) {
+                                      setReviewFirId(null);
+                                      setReviewComments((previous) => {
+                                        const updated = { ...previous };
+                                        delete updated[f.fir_id];
+                                        return updated;
+                                      });
+                                    }
+                                  });
+                                }}
+                                className={BTN_DANGER}
+                              >
+                                Cancel FIR
+                              </button>
+                            )}
+
+                          {/* Audit history */}
                           {auth.role === "audit_review_officer" && (
                             <button
                               onClick={() => void showAudit(f.fir_id)}
@@ -735,6 +816,7 @@ export function DashboardPage() {
                           )}
                         </div>
 
+                        {/* Supervisory evidence review */}
                         {auth.role === "supervisory_officer" &&
                           f.status === "pending_review" &&
                           reviewFirId === f.fir_id && (
@@ -777,11 +859,11 @@ export function DashboardPage() {
 
                                 <p>
                                   <strong>FIR status:</strong>{" "}
-                                  <span className={BADGE}>
-                                    Pending Review
-                                  </span>
+                                  <span className={BADGE}>Pending Review</span>
                                 </p>
                               </div>
+
+                              <SupervisoryFIREvidenceReview firId={f.fir_id} />
 
                               <div className="mt-5">
                                 <label
@@ -812,7 +894,6 @@ export function DashboardPage() {
                                   <span>
                                     Minimum 10 non-space characters required.
                                   </span>
-
                                   <span>
                                     {(reviewComments[f.fir_id] ?? "").length}
                                     /2000
@@ -821,6 +902,7 @@ export function DashboardPage() {
                               </div>
 
                               <div className="mt-5 flex flex-wrap gap-2">
+                                {/* Forward FIR to court */}
                                 <button
                                   type="button"
                                   disabled={
@@ -835,7 +917,7 @@ export function DashboardPage() {
 
                                     if (comments.length < 10) {
                                       setError(
-                                        "Please enter at least 10 characters of supervisory review comments.",
+                                        "Please enter at least 10 characters of supervisory review comments."
                                       );
                                       return;
                                     }
@@ -845,14 +927,13 @@ export function DashboardPage() {
                                       () =>
                                         forwardFirToCourt(
                                           f.fir_id,
-                                          comments,
+                                          comments
                                         ),
-                                      "Case successfully forwarded to court. Supervisory review comments have been recorded.",
+                                      "Case successfully forwarded to court. Supervisory review comments have been recorded."
                                     );
 
                                     if (success) {
                                       setReviewFirId(null);
-
                                       setReviewComments((previous) => {
                                         const updated = { ...previous };
                                         delete updated[f.fir_id];
@@ -865,12 +946,13 @@ export function DashboardPage() {
                                   Forward Case to Court →
                                 </button>
 
+                                {/* Return FIR to investigating officer */}
                                 <button
                                   type="button"
                                   disabled={!!busy}
                                   onClick={() => {
                                     const reason = window.prompt(
-                                      "Reason for returning this FIR to the Investigating Officer:",
+                                      "Reason for returning this FIR to the Investigating Officer:"
                                     );
 
                                     if (reason?.trim()) {
@@ -879,13 +961,12 @@ export function DashboardPage() {
                                         () =>
                                           returnFirToInvestigation(
                                             f.fir_id,
-                                            reason.trim(),
+                                            reason.trim()
                                           ),
-                                        "FIR returned to investigation.",
+                                        "FIR returned to investigation."
                                       ).then((success) => {
                                         if (success) {
                                           setReviewFirId(null);
-
                                           setReviewComments((previous) => {
                                             const updated = { ...previous };
                                             delete updated[f.fir_id];
@@ -910,6 +991,7 @@ export function DashboardPage() {
             </div>
           )}
 
+          {/* Audit trail details */}
           {auditFor && auth.role === "audit_review_officer" && (
             <div className="border-t border-[#edf1ed] bg-[#f7faf6] p-5 sm:px-6">
               <div className="flex items-center justify-between">
@@ -963,6 +1045,7 @@ export function DashboardPage() {
         </section>
       )}
 
+      {/* Admin: create users and stations */}
       {auth.role === "admin" && (
         <section className="grid gap-5 lg:grid-cols-2">
           <form
@@ -970,23 +1053,25 @@ export function DashboardPage() {
             onSubmit={async (e) => {
               e.preventDefault();
 
-              await runAction(
+              const success = await runAction(
                 "create-user",
                 () =>
                   createAdminUser({
                     ...newUser,
                     email: newUser.email || undefined,
                   }),
-                "Staff account created.",
+                "Staff account created."
               );
 
-              setNewUser({
-                full_name: "",
-                username: "",
-                email: "",
-                password: "",
-                role: "police_officer",
-              });
+              if (success) {
+                setNewUser({
+                  full_name: "",
+                  username: "",
+                  email: "",
+                  password: "",
+                  role: "police_officer",
+                });
+              }
             }}
           >
             <div>
@@ -1058,6 +1143,7 @@ export function DashboardPage() {
             </select>
 
             <button
+              type="submit"
               disabled={!!busy}
               className={`${BTN_PRIMARY} px-5 py-3 text-sm`}
             >
@@ -1070,17 +1156,19 @@ export function DashboardPage() {
             onSubmit={async (e) => {
               e.preventDefault();
 
-              await runAction(
+              const success = await runAction(
                 "create-station",
                 () =>
                   createPoliceStation({
                     name: newStation.name,
                     location: newStation.location || undefined,
                   }),
-                "Police station created.",
+                "Police station created."
               );
 
-              setNewStation({ name: "", location: "" });
+              if (success) {
+                setNewStation({ name: "", location: "" });
+              }
             }}
           >
             <div>
@@ -1110,6 +1198,7 @@ export function DashboardPage() {
             />
 
             <button
+              type="submit"
               disabled={!!busy}
               className={`${BTN_PRIMARY} px-5 py-3 text-sm`}
             >
@@ -1119,6 +1208,7 @@ export function DashboardPage() {
         </section>
       )}
 
+      {/* Admin: registered users and active stations */}
       {auth.role === "admin" && (
         <section className="grid gap-5 lg:grid-cols-2">
           <div className={`${PANEL} overflow-hidden`}>
@@ -1147,8 +1237,9 @@ export function DashboardPage() {
                         <p className="font-bold text-[#18392e]">
                           {u.full_name}
                         </p>
-
-                        <p className="text-xs text-[#7a8980]">@{u.username}</p>
+                        <p className="text-xs text-[#7a8980]">
+                          @{u.username}
+                        </p>
                       </td>
 
                       <td className="px-4 py-3 text-xs text-[#5f7167]">
@@ -1177,7 +1268,7 @@ export function DashboardPage() {
                                 }),
                               u.is_active
                                 ? "User account deactivated."
-                                : "User account activated.",
+                                : "User account activated."
                             )
                           }
                           className="ml-3 text-xs font-bold text-[#8a703f] hover:underline disabled:opacity-40"
@@ -1205,8 +1296,9 @@ export function DashboardPage() {
                   className="flex items-center justify-between gap-3 p-4 sm:px-6"
                 >
                   <div>
-                    <p className="text-sm font-bold text-[#18392e]">{s.name}</p>
-
+                    <p className="text-sm font-bold text-[#18392e]">
+                      {s.name}
+                    </p>
                     <p className="text-xs text-[#7a8980]">
                       {s.location || "Location not specified"}
                     </p>
@@ -1226,24 +1318,153 @@ export function DashboardPage() {
             </div>
 
             <p className="border-t border-[#edf1ed] p-4 text-xs leading-5 text-[#7a8980] sm:px-6">
-              Use the forms above to create staff accounts and stations. Account
-              activation can be controlled from the user list; the signed-in
-              administrator cannot deactivate their own account.
+              Use the forms above to create staff accounts and stations.
+              Account activation can be controlled from the user list; the
+              signed-in administrator cannot deactivate their own account.
             </p>
           </div>
         </section>
       )}
 
+      {/* Complaint details modal */}
+      {(detailsLoading || detailsError || selectedComplaint) && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#071b15]/70 p-4 backdrop-blur-sm"
+          role="presentation"
+          onClick={() => {
+            setSelectedComplaint(null);
+            setDetailsError("");
+            setDetailsLoading(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="complaint-details-title"
+            className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-[24px] border border-[#e5ebe6] bg-[#fffefa] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal header */}
+            <div className="flex items-center justify-between gap-4 border-b border-[#edf1ed] bg-[#f7faf6] px-6 py-5">
+              <div>
+                <p className={EYEBROW}>Complaint management</p>
+                <h2
+                  id="complaint-details-title"
+                  className="mt-1 text-xl font-extrabold text-[#18392e]"
+                >
+                  Complaint Details
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedComplaint(null);
+                  setDetailsError("");
+                  setDetailsLoading(false);
+                }}
+                aria-label="Close complaint details"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#dfe7e1] bg-white text-lg font-bold text-[#52665a] transition hover:bg-[#edf3ed]"
+              >
+                ×
+              </button>
+            </div>
+
+            {/* Modal content */}
+            <div className="max-h-[calc(90vh-85px)] overflow-y-auto p-6">
+              {detailsLoading && (
+                <div className="flex flex-col items-center justify-center py-16">
+                  <div className="h-9 w-9 animate-spin rounded-full border-4 border-[#dce7dd] border-t-[#123b32]" />
+                  <p className="mt-4 text-sm font-semibold text-[#718177]">
+                    Loading complaint details...
+                  </p>
+                </div>
+              )}
+
+              {!detailsLoading && detailsError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-4 text-sm text-red-700"
+                >
+                  {detailsError}
+                </div>
+              )}
+
+              {!detailsLoading && selectedComplaint && (
+                <>
+                  <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dce7dd] bg-[#f7faf6] p-4">
+                    <div>
+                      <p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#829087]">
+                        Reference number
+                      </p>
+                      <p className="mt-1 text-lg font-extrabold text-[#174737]">
+                        {selectedComplaint.reference_number}
+                      </p>
+                    </div>
+
+                    <span className={BADGE}>
+                      {pretty(selectedComplaint.status)}
+                    </span>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {Object.entries(selectedComplaint).map(([key, value]) => {
+                      const displayValue =
+                        value === null || value === undefined || value === ""
+                          ? "—"
+                          : typeof value === "object"
+                            ? JSON.stringify(value, null, 2)
+                            : String(value);
+
+                      return (
+                        <div
+                          key={key}
+                          className="min-w-0 rounded-xl border border-[#e5ebe6] bg-white p-4"
+                        >
+                          <p className="text-[10px] font-extrabold uppercase tracking-[.13em] text-[#829087]">
+                            {pretty(key)}
+                          </p>
+
+                          <p className="mt-2 break-words whitespace-pre-wrap text-sm font-medium leading-6 text-[#18392e]">
+                            {displayValue}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Modal footer */}
+            <div className="flex justify-end border-t border-[#edf1ed] bg-[#f7faf6] px-6 py-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedComplaint(null);
+                  setDetailsError("");
+                  setDetailsLoading(false);
+                }}
+                className={BTN_OUTLINE}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Prototype and integrity notice */}
       <section className="rounded-2xl border border-[#e8dfc9] bg-[#f8f5ec] p-5">
         <p className="text-xs font-bold uppercase tracking-[0.13em] text-[#806a3f]">
           Prototype and integrity notice
         </p>
 
         <p className="mt-2 text-xs leading-5 text-[#81775f]">
-          This academic prototype stores case records in the configured database
-          and records application audit events. A live Hyperledger Fabric
-          network and on-chain transaction viewer are
-          not present in this version.
+          This academic prototype stores case records in the configured
+          database and records application audit events. A live Hyperledger
+          Fabric network and on-chain transaction viewer are not present in
+          this version.
         </p>
       </section>
     </div>

@@ -21,7 +21,7 @@ def _can_view(viewer: User, fir: FIR, complaint: Complaint) -> bool:
         return fir.assigned_io == viewer.user_id
     if viewer.role == RoleName.CITIZEN:
         return complaint.complainant_user_id == viewer.user_id
-    return False  # e.g. admin: manages users, not case content
+    return False
 
 
 def get_fir_for_viewer(session: Session, fir_id: str, viewer: User) -> tuple[FIR, Complaint]:
@@ -52,8 +52,6 @@ def build_fir_reads(session: Session, firs: list[FIR]) -> list[FIRRead]:
 
 def build_fir_detail(session: Session, fir: FIR, complaint: Complaint, viewer: User) -> FIRRead:
     read = build_fir_reads(session, [fir])[0]
-    # Data minimisation: the Audit/Review Officer checks integrity and history,
-    # so they never need the complainant's personal details.
     if viewer.role != RoleName.AUDIT_REVIEW_OFFICER:
         read.complainant = ComplainantInfo(
             name=complaint.complainant_name,
@@ -118,7 +116,8 @@ def _require_assigned_io(fir: FIR, actor: User) -> None:
 
 
 def _move(session: Session, fir: FIR, new_status: FIRStatus, actor: User, action: str, detail: str | None = None) -> None:
-    if new_status not in FIR_TRANSITIONS[fir.status]:
+    allowed = FIR_TRANSITIONS.get(fir.status, set())
+    if new_status not in allowed:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             f"An FIR that is '{fir.status.value}' cannot move to '{new_status.value}'",
@@ -128,6 +127,7 @@ def _move(session: Session, fir: FIR, new_status: FIRStatus, actor: User, action
     fir.updated_at = utcnow()
     if new_status == FIRStatus.CLOSED:
         fir.closed_at = fir.updated_at
+    # Cancellation deliberately does not set closed_at.
     session.add(fir)
     log_event(
         session, entity_type="fir", entity_id=fir.fir_id, action=action, actor=actor,
@@ -142,8 +142,11 @@ def assign_investigating_officer(session: Session, fir_id: str, io_user_id: str,
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "The selected user is not an active Investigating Officer")
 
     previous = fir.assigned_io
-    _move(session, fir, FIRStatus.ASSIGNED, actor, "io_assigned" if previous is None else "io_reassigned",
-          detail=f"assigned_io={io_user_id}" + (f" (was {previous})" if previous else ""))
+    _move(
+        session, fir, FIRStatus.ASSIGNED, actor,
+        "io_assigned" if previous is None else "io_reassigned",
+        detail=f"assigned_io={io_user_id}" + (f" (was {previous})" if previous else ""),
+    )
     fir.assigned_io = io_user_id
     commit_or_conflict(session)
     session.refresh(fir)
@@ -176,6 +179,30 @@ def close_fir(session: Session, fir_id: str, actor: User) -> FIR:
     return fir
 
 
+def cancel_fir(session: Session, fir_id: str, reason: str, actor: User) -> FIR:
+    """Cancel an FIR without deleting its record, evidence, activities or audit history."""
+    fir = _load(session, fir_id)
+    cancellation_reason = reason.strip()
+
+    if len(cancellation_reason) < 10:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "The cancellation reason must contain at least 10 non-space characters.",
+        )
+
+    _move(
+        session,
+        fir,
+        FIRStatus.CANCELLED,
+        actor,
+        "fir_cancelled",
+        detail=cancellation_reason,
+    )
+    commit_or_conflict(session)
+    session.refresh(fir)
+    return fir
+
+
 def return_to_investigation(session: Session, fir_id: str, reason: str, actor: User) -> FIR:
     fir = _load(session, fir_id)
     _move(session, fir, FIRStatus.INVESTIGATION_IN_PROGRESS, actor, "returned_to_investigation", detail=reason)
@@ -184,8 +211,6 @@ def return_to_investigation(session: Session, fir_id: str, reason: str, actor: U
     return fir
 
 
-# Deliberately generic labels: citizen tracking must never expose AuditLog.detail,
-# actor IDs, internal notes, or assignment metadata.
 _TRACKING_TITLES = {
     "complaint_submitted": "Complaint submitted",
     "review_started": "Police review started",
@@ -198,6 +223,8 @@ _TRACKING_TITLES = {
     "submitted_for_review": "Submitted for supervisory review",
     "returned_to_investigation": "Returned for further investigation",
     "fir_closed": "FIR closed",
+    "fir_cancelled": "FIR cancelled",
+    "forwarded_to_court": "FIR forwarded to court",
 }
 
 
@@ -236,6 +263,7 @@ def build_citizen_tracking(
         events=events,
     )
 
+
 def forward_fir_to_court(
     session: Session,
     fir_id: str,
@@ -243,7 +271,6 @@ def forward_fir_to_court(
     actor: User,
 ) -> FIR:
     fir = _load(session, fir_id)
-
     review_comments = comments.strip()
 
     if len(review_comments) < 10:
@@ -260,8 +287,6 @@ def forward_fir_to_court(
         "forwarded_to_court",
         detail=review_comments,
     )
-
     commit_or_conflict(session)
     session.refresh(fir)
-
     return fir

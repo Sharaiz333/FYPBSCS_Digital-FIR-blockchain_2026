@@ -8,7 +8,13 @@ from app.core.deps import require_role
 from app.models.enums import FIRStatus, RoleName
 from app.models.user import User
 from app.schemas.complaint import ReasonBody
-from app.schemas.fir import AssignIORequest, FIRRead, FIRTrackingRead, ForwardToCourtRequest
+from app.schemas.fir import (
+    AssignIORequest,
+    CancelFIRRequest,
+    FIRRead,
+    FIRTrackingRead,
+    ForwardToCourtRequest,
+)
 from app.services import fir_service
 
 router = APIRouter(prefix="/firs", tags=["firs"])
@@ -42,8 +48,6 @@ def list_firs(
         search=search, date_from=date_from, date_to=date_to, limit=limit, offset=offset,
     )
     return fir_service.build_fir_reads(session, firs)
-
-
 
 
 @router.get("/{fir_id}/tracking", response_model=FIRTrackingRead)
@@ -98,7 +102,6 @@ def submit_for_review(
     return fir_service.build_fir_reads(session, [fir])[0]
 
 
-
 @router.post("/{fir_id}/return-to-investigation", response_model=FIRRead)
 def return_to_investigation(
     fir_id: str,
@@ -109,6 +112,7 @@ def return_to_investigation(
     fir = fir_service.return_to_investigation(session, fir_id, body.reason, actor)
     return fir_service.build_fir_reads(session, [fir])[0]
 
+
 @router.post("/{fir_id}/forward-to-court", response_model=FIRRead)
 def forward_to_court(
     fir_id: str,
@@ -116,10 +120,17 @@ def forward_to_court(
     session: Session = Depends(get_session),
     actor: User = Depends(require_role(RoleName.SUPERVISORY_OFFICER)),
 ):
-    fir = fir_service.forward_fir_to_court(
-        session,
-        fir_id,
-        body.comments,
-        actor,
-    )
+    fir = fir_service.forward_fir_to_court(session, fir_id, body.comments, actor)
+    return fir_service.build_fir_reads(session, [fir])[0]
+
+
+@router.post("/{fir_id}/cancel", response_model=FIRRead)
+def cancel_fir(
+    fir_id: str,
+    body: CancelFIRRequest,
+    session: Session = Depends(get_session),
+    actor: User = Depends(require_role(RoleName.SUPERVISORY_OFFICER)),
+):
+    """Cancel an FIR with a mandatory reason while retaining all case records."""
+    fir = fir_service.cancel_fir(session, fir_id, body.reason, actor)
     return fir_service.build_fir_reads(session, [fir])[0]

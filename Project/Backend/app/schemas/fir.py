@@ -55,5 +55,12 @@ class FIRTrackingRead(BaseModel):
     current_status: FIRStatus
     events: list[FIRTrackingEvent]
 
+
 class ForwardToCourtRequest(BaseModel):
     comments: str = Field(min_length=10, max_length=2000)
+
+
+class CancelFIRRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    reason: str = Field(min_length=10, max_length=1000)

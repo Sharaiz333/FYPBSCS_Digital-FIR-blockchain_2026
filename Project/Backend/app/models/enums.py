@@ -30,6 +30,7 @@ class FIRStatus(str, Enum):
     INVESTIGATION_IN_PROGRESS = "investigation_in_progress"
     PENDING_REVIEW = "pending_review"
     FORWARDED_TO_COURT = "forwarded_to_court"
+    CANCELLED = "cancelled"
     CLOSED = "closed"
 
 
@@ -49,10 +50,25 @@ COMPLAINT_TRANSITIONS: dict[ComplaintStatus, set[ComplaintStatus]] = {
     ComplaintStatus.REJECTED: set(),
 }
 
+# Cancellation is available only while the FIR is still in the police workflow.
+# Forwarded, cancelled and closed FIRs are terminal.
 FIR_TRANSITIONS: dict[FIRStatus, set[FIRStatus]] = {
-    FIRStatus.REGISTERED: {FIRStatus.ASSIGNED},
-    FIRStatus.ASSIGNED: {FIRStatus.ASSIGNED, FIRStatus.INVESTIGATION_IN_PROGRESS},
-    FIRStatus.INVESTIGATION_IN_PROGRESS: {FIRStatus.PENDING_REVIEW},
-    FIRStatus.PENDING_REVIEW: {FIRStatus.FORWARDED_TO_COURT, FIRStatus.INVESTIGATION_IN_PROGRESS},
+    FIRStatus.REGISTERED: {FIRStatus.ASSIGNED, FIRStatus.CANCELLED},
+    FIRStatus.ASSIGNED: {
+        FIRStatus.ASSIGNED,
+        FIRStatus.INVESTIGATION_IN_PROGRESS,
+        FIRStatus.CANCELLED,
+    },
+    FIRStatus.INVESTIGATION_IN_PROGRESS: {
+        FIRStatus.PENDING_REVIEW,
+        FIRStatus.CANCELLED,
+    },
+    FIRStatus.PENDING_REVIEW: {
+        FIRStatus.FORWARDED_TO_COURT,
+        FIRStatus.INVESTIGATION_IN_PROGRESS,
+        FIRStatus.CANCELLED,
+    },
     FIRStatus.FORWARDED_TO_COURT: set(),
+    FIRStatus.CANCELLED: set(),
+    FIRStatus.CLOSED: set(),
 }
