@@ -171,14 +171,6 @@ def submit_for_review(session: Session, fir_id: str, actor: User) -> FIR:
     return fir
 
 
-def close_fir(session: Session, fir_id: str, actor: User) -> FIR:
-    fir = _load(session, fir_id)
-    _move(session, fir, FIRStatus.CLOSED, actor, "fir_closed")
-    commit_or_conflict(session)
-    session.refresh(fir)
-    return fir
-
-
 def cancel_fir(session: Session, fir_id: str, reason: str, actor: User) -> FIR:
     """Cancel an FIR without deleting its record, evidence, activities or audit history."""
     fir = _load(session, fir_id)
